@@ -79,9 +79,11 @@ function mapApiSnapshotToCrawlSnapshot(snap: ApiSnapshot): CrawlSnapshot {
     estado:
       snap.status === "completed"
         ? "ok"
-        : snap.status === "partial"
-          ? "parcial"
-          : "error",
+        : snap.status === "running"
+          ? "corriendo"
+          : snap.status === "partial"
+            ? "parcial"
+            : "error",
     duracion: formatDuration(snap.startedAt, snap.finishedAt),
     pagesVisited: snap.pagesVisited,
   };
@@ -264,12 +266,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [documents, setDocuments] = useState<ExtractedDocument[]>([]);
   const [jobs, setJobs] = useState<CrawlJob[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [crawlingSiteIds, setCrawlingSiteIds] = useState<string[]>([]);
+  const [startingSiteIds, setStartingSiteIds] = useState<string[]>([]);
   const [apiError, setApiError] = useState<string | null>(null);
+
+  const runningSiteIds = Array.from(
+    new Set([
+      ...startingSiteIds,
+      ...jobs.filter((j) => j.estado === "corriendo").map((j) => j.siteId),
+    ]),
+  );
 
   const sessionEmail = session?.user?.email;
   const sessionName = session?.user?.name;
   const sessionAuth0Id = session?.auth0Id;
+
+  const silentRefresh = useCallback(async () => {
+    if (status !== "authenticated") return;
+    try {
+      const result = await fetchActiveAccountData({
+        name: sessionName,
+        email: sessionEmail,
+        auth0Id: sessionAuth0Id,
+      });
+      setAccount(result.account);
+      setSites(result.sites);
+      setSnapshots(result.snapshots);
+      setJobs(result.jobs);
+      setDocuments(result.documents);
+      setApiError(null);
+    } catch {
+      // Keep current state on background poll errors
+    }
+  }, [status, sessionName, sessionEmail, sessionAuth0Id]);
 
   const refreshData = useCallback(async () => {
     if (status !== "authenticated") return;
@@ -298,6 +326,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
     }
   }, [status, sessionName, sessionEmail, sessionAuth0Id]);
+
+  const hasRunningJobs = jobs.some((j) => j.estado === "corriendo");
+  useEffect(() => {
+    if (status !== "authenticated" || !hasRunningJobs) return;
+    const intervalId = window.setInterval(() => {
+      void silentRefresh();
+    }, 3000);
+    return () => window.clearInterval(intervalId);
+  }, [status, hasRunningJobs, silentRefresh]);
 
   useEffect(() => {
     if (status !== "authenticated") {
@@ -426,20 +463,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function triggerCrawl(siteId: string): Promise<void> {
-    if (crawlingSiteIds.includes(siteId)) return;
-    setCrawlingSiteIds((prev) => [...prev, siteId]);
+    if (runningSiteIds.includes(siteId)) return;
+    setStartingSiteIds((prev) => [...prev, siteId]);
     try {
-      const { error } = await api.POST("/sites/{id}/crawl", {
+      const { data: runningSnap, error } = await api.POST("/sites/{id}/crawl", {
         params: { path: { id: siteId } },
       });
-      if (error) {
+      if (error || !runningSnap) {
         throw new Error(
-          extractApiErrorMessage(error, "No se pudo ejecutar el crawling del sitio"),
+          extractApiErrorMessage(error, "No se pudo iniciar el crawling del sitio"),
         );
       }
-      await refreshData();
+
+      const siteNameById = new Map(sites.map((s) => [s._id, s.name]));
+      const mappedSnap = mapApiSnapshotToCrawlSnapshot(runningSnap);
+      const mappedJob = mapApiSnapshotToCrawlJob(runningSnap, siteNameById);
+
+      setSnapshots((prev) => [mappedSnap, ...prev.filter((s) => s.id !== mappedSnap.id)]);
+      setJobs((prev) => [mappedJob, ...prev.filter((j) => j.id !== mappedJob.id)]);
     } finally {
-      setCrawlingSiteIds((prev) => prev.filter((id) => id !== siteId));
+      setStartingSiteIds((prev) => prev.filter((id) => id !== siteId));
     }
   }
 
@@ -494,7 +537,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         documents,
         jobs,
         isLoading,
-        crawlingSiteIds,
+        crawlingSiteIds: runningSiteIds,
         apiError,
         addSite,
         updateSite,

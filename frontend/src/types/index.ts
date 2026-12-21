@@ -13,7 +13,7 @@ export interface CrawlSnapshot {
   siteId: string;
   fecha: string;
   docs: number;
-  estado: "ok" | "parcial" | "error";
+  estado: "ok" | "parcial" | "corriendo" | "error";
   duracion: string;
   pagesVisited: number;
 }

@@ -22,7 +22,7 @@ export class CrawlerController {
   @Post(':id/crawl')
   @ApiOperation({
     operationId: 'triggerSiteCrawl',
-    summary: 'Ejecutar una corrida manual del crawler para un sitio',
+    summary: 'Iniciar una corrida manual del crawler en segundo plano para un sitio',
   })
   @ApiParam({ name: 'id', description: 'ObjectId del sitio a crawlear' })
   @ApiCreatedResponse({ type: SnapshotResponseDto })
@@ -30,6 +30,6 @@ export class CrawlerController {
   @ApiNotFoundResponse({ description: 'Sitio no encontrado' })
   @ApiConflictResponse({ description: 'Ya hay un crawl en curso para este sitio' })
   triggerCrawl(@Param('id', ParseObjectIdPipe) id: string) {
-    return this.crawlerService.crawlSite(id);
+    return this.crawlerService.startCrawl(id);
   }
 }

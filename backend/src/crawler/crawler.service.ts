@@ -37,6 +37,37 @@ export class CrawlerService {
     return this.runningSites.has(siteId);
   }
 
+  async startCrawl(siteId: string): Promise<SnapshotDocument> {
+    if (this.runningSites.has(siteId)) {
+      throw new ConflictException(
+        `A crawl is already in progress for site "${siteId}"`,
+      );
+    }
+
+    const site = await this.sitesService.findOne(siteId);
+    this.runningSites.add(siteId);
+
+    const startedAt = new Date();
+    const snapshot = await new this.snapshotModel({
+      siteId: site._id,
+      accountId: site.accountId,
+      status: 'running',
+      startedAt,
+      pagesVisited: 0,
+      documentsCount: 0,
+      errorsCount: 0,
+      crawlErrors: [],
+    }).save();
+
+    void this.executeCrawl(site, snapshot).catch((err: unknown) => {
+      this.logger.error(
+        `Unhandled background crawl error for site ${siteId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    });
+
+    return snapshot;
+  }
+
   async crawlSite(siteId: string): Promise<SnapshotDocument> {
     if (this.runningSites.has(siteId)) {
       throw new ConflictException(
@@ -59,6 +90,14 @@ export class CrawlerService {
       crawlErrors: [],
     }).save();
 
+    return this.executeCrawl(site, snapshot);
+  }
+
+  private async executeCrawl(
+    site: Awaited<ReturnType<SitesService['findOne']>>,
+    snapshot: SnapshotDocument,
+  ): Promise<SnapshotDocument> {
+    const siteId = site._id.toString();
     const crawlErrors: CrawlErrorEntry[] = [];
     const extractedBatch: Array<{
       name: string;

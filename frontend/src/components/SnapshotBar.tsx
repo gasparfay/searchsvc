@@ -28,15 +28,17 @@ export default function SnapshotBar({
         const badgeVariant =
           snap.estado === "ok"
             ? "success"
-            : snap.estado === "parcial"
+            : snap.estado === "parcial" || snap.estado === "corriendo"
               ? "warning"
               : "destructive";
         const badgeLabel =
           snap.estado === "ok"
             ? "OK"
-            : snap.estado === "parcial"
-              ? "Parcial"
-              : "Error";
+            : snap.estado === "corriendo"
+              ? "En curso"
+              : snap.estado === "parcial"
+                ? "Parcial"
+                : "Error";
 
         return (
           <button

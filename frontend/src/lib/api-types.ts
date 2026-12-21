@@ -211,7 +211,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ejecutar una corrida manual del crawler para un sitio */
+        /** Iniciar una corrida manual del crawler en segundo plano para un sitio */
         post: operations["triggerSiteCrawl"];
         delete?: never;
         options?: never;

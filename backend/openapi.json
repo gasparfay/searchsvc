@@ -967,7 +967,7 @@
             "bearer": []
           }
         ],
-        "summary": "Ejecutar una corrida manual del crawler para un sitio",
+        "summary": "Iniciar una corrida manual del crawler en segundo plano para un sitio",
         "tags": [
           "sites"
         ]
