@@ -1,177 +1,198 @@
-# AGENTS.md — Contexto y Especificación del Sistema `searchsvc`
+# AGENTS.md
 
-Este archivo documenta todo el conocimiento acumulado sobre el proyecto **`searchsvc`**, sus requerimientos funcionales según el enunciado (**`Search service.pdf`**), su arquitectura técnica actual y la hoja de ruta pendiente. Está diseñado para que cualquier agente de IA o desarrollador comprenda el estado del sistema y pueda continuar su construcción de manera consistente.
-
----
-
-## 1. Propósito General del Sistema
-
-El objetivo es construir una solución basada en **microservicios** para:
-1. **Registrar y configurar sitios web** que se deseen inspeccionar (*crawlear*).
-2. **Ejecutar tareas de extracción periódicas** que visiten las páginas de los sitios, sigan enlaces y extraigan información estructurada utilizando snippets de JavaScript con la librería **Cheerio**.
-3. **Almacenar la información extraída** en una base de datos **MongoDB**.
-4. **Exponer un motor de búsqueda por texto** (`GET /search?q=...`) que permita encontrar documentos a través de palabras clave (*keyphrases*), optimizado mediante el operador `$text` de MongoDB y protegido por **API Key**.
-5. **Autenticación y acceso multi-cuenta**: Permitir el acceso de usuarios mediante plataformas de identidad Single Sign-On (SSO) como **Auth0** (con Google ID).
+Guía técnica de contexto, arquitectura y convenciones del repositorio `searchsvc`. Resume el alcance funcional de la especificación (`Search Service.pdf`), las decisiones técnicas vigentes y el flujo de trabajo para extender el sistema de forma consistente.
 
 ---
 
-## 2. Stack Tecnológico y Configuración
+## 1. Alcance del sistema
 
-* **Lenguaje:** TypeScript 5+ (compilando a ES2023 con ESM nativo `"type": "module"` en `package.json` y `moduleResolution: "nodenext"`).
-  > ⚠️ **Regla ESM crítica:** Todos los imports relativos en TypeScript **deben incluir la extensión `.js`** (ej: `import { Site } from './site.js';`).
-* **Framework:** NestJS 12.
-* **Base de Datos:** MongoDB conectada mediante `@nestjs/mongoose` y `mongoose` 9+.
-* **Validación de Entrada:** `class-validator` y `class-transformer` con `ValidationPipe` global en `backend/src/main.ts` (`whitelist: true`, `transform: true`).
-* **Documentación de API:** Swagger / OpenAPI en la ruta `/api`.
-* **Herramientas de Calidad:**
-  * Linter: **Oxlint** (`npm run lint`).
-  * Pruebas: **Vitest** (`npm run test`).
+`searchsvc` es una plataforma de crawling y búsqueda full-text sobre sitios web registrados por usuarios:
+
+1. **Registro de sitios**: cada cuenta configura sitios con URL base, profundidad máxima de exploración (`maxDepth`), frecuencia de ejecución y snippets JavaScript (Cheerio) para extracción de documentos (`extract`) y resolución opcional de enlaces (`pageResolver`).
+2. **Recolección periódica**: tareas programadas visitan las páginas respetando `maxDepth`, ejecutan los snippets configurados y persisten cada corrida como un snapshot con sus documentos extraídos en MongoDB.
+3. **Exploración y monitoreo**: la aplicación web permite administrar sitios, revisar corridas/snapshots y navegar los documentos capturados.
+4. **Búsqueda externa**: endpoint `GET /search?q=<keyphrase>` autenticado mediante header `Authorization: <apiKey>`, respaldado por índices `$text` de MongoDB y acotado a los sitios de la cuenta titular.
+5. **Acceso SSO**: autenticación de usuarios mediante Auth0 (compatible con Google ID) verificada por JWT RS256 en el backend.
 
 ---
 
-## 3. Modelo de Dominio y Entidades Actuales
+## 2. Stack y convenciones técnicas
 
-Actualmente se encuentran implementadas dos entidades principales bajo una relación **One-to-Many / hasMany** (`Account` 1 ➔ N `Site`):
+### Backend (`backend/` — puerto `3001`)
+- **Runtime y lenguaje**: Node.js 20+, TypeScript con ESM nativo (`"type": "module"`, `moduleResolution: "nodenext"`, target `ES2023`).
+  - Convención ESM: todos los imports relativos en TypeScript deben incluir la extensión `.js` (por ejemplo, `import { Site } from './schemas/site.schema.js'`).
+- **Framework**: NestJS 12 sobre Express.
+- **Persistencia**: MongoDB Atlas con `@nestjs/mongoose` y Mongoose 9, configurado mediante `MONGODB_URI`.
+- **Autenticación**: `@nestjs/passport`, `passport-jwt` y `jwks-rsa` verificando tokens Bearer RS256 emitidos por Auth0 (`AUTH0_ISSUER`, `AUTH0_AUDIENCE`) mediante guard global `JwtAuthGuard` (`APP_GUARD`). Las rutas abiertas se anotan con `@Public()`.
+- **Validación y pipes**: `ValidationPipe` global en `backend/src/main.ts` (`whitelist: true`, `transform: true`, `forbidNonWhitelisted: true`) y `ParseObjectIdPipe` en `backend/src/common/pipes/parse-object-id.pipe.ts` para parámetros `:id`.
+- **Calidad y pruebas**: Oxlint con chequeo de tipos (`npm run lint`) y Vitest (`npm run test`, `npm run test:e2e`).
 
-### A. `Account` (Cuenta / Usuario titular)
-* **Ubicación:** [`backend/src/accounts/`](file:///home/gasparfay/Projects/IAW/searchsvc/backend/src/accounts)
-* **Propósito:** Representa a la persona u organización que posee sitios y realiza búsquedas.
-* **Atributos:**
-  * `_id`: ObjectId de MongoDB.
-  * `name`: string (requerido, nombre del titular).
-  * `email`: string (requerido, único, en minúsculas).
-  * `apiKey`: string (UUID autogenerado mediante `crypto.randomUUID()`, con índice único).
-  * `auth0Id`: string (opcional, sparse index, para vincular el ID de Google SSO / Auth0).
-  * `createdAt` / `updatedAt`: Dates autogeneradas vía `timestamps: true`.
-* **Relación Virtual:**
-  * Define el campo virtual `sites` (`AccountSchema.virtual('sites', { ref: 'Site', localField: '_id', foreignField: 'accountId' })`). Permite que al hacer `.populate('sites')`, MongoDB devuelva los sitios asociados sin tener que guardar un array ilimitado en la cuenta.
-* **Endpoints:**
-  * `POST /accounts`: Registra una nueva cuenta.
-  * `GET /accounts`: Lista cuentas (con sus sitios poblados).
-  * `GET /accounts/:id`: Obtiene una cuenta por ID.
-  * `PATCH /accounts/:id`: Actualiza datos de la cuenta.
-  * `DELETE /accounts/:id`: Elimina la cuenta.
+### Frontend (`frontend/` — puerto `3000`)
+- **Framework**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4.
+- **Autenticación**: Auth.js v5 (`next-auth`) con proveedor `Auth0` (`frontend/src/auth.ts`), solicitando `audience: process.env.AUTH0_AUDIENCE` para recibir un access token JWT utilizable contra el backend.
+- **UI**: primitivas reutilizables en `frontend/src/components/ui/` y componentes de dominio en `frontend/src/components/`. `AuthGate` protege las vistas hasta que el usuario inicia sesión con Auth0.
+- **Estado y capa HTTP**: `AppContext` (`frontend/src/context/AppContext.tsx`) consume el backend a través del cliente tipado `api` (`frontend/src/lib/api.ts`), construido con `openapi-fetch` y un middleware que agrega `Authorization: Bearer <accessToken>`.
 
 ---
 
-### B. `Site` (Sitio web a crawlear)
-* **Ubicación:** [`backend/src/sites/`](file:///home/gasparfay/Projects/IAW/searchsvc/backend/src/sites)
-* **Propósito:** Configura los parámetros de visita e inspección de un sitio específico.
-* **Atributos:**
-  * `_id`: ObjectId de MongoDB.
-  * `accountId`: ObjectId referenciando a `Account` (**clave foránea requerida**, con índice).
-  * `name`: string (requerido, nombre identificatorio del sitio).
-  * `url`: string (requerido, URL base a crawlear).
-  * `maxDepth`: number (default: 2, profundidad de páginas a visitar).
-  * `frequency`: string (default: `'daily'`, intervalo o expresión cron de visita).
-  * `extractorSnippet`: string (código JavaScript ejecutable para extraer datos de la página usando Cheerio).
-  * `pageResolverSnippet`: string (opcional, código JavaScript para resolver qué links `<a href>` seguir).
-* **Integridad Referencial:**
-  * En `SitesService.create()`, antes de guardar el sitio se valida que el `accountId` exista en MongoDB mediante `this.accountsService.findOne()`.
-* **DTOs y Tipado:**
-  * `CreateSiteDto`: Exige `accountId` como `@IsMongoId()`, `url` válida con `@IsUrl()`, y el snippet.
-  * `UpdateSiteDto`: Usa `PartialType(OmitType(CreateSiteDto, ['accountId'] as const))` para permitir actualizar cualquier campo pero **bloquear que se transfiera el sitio a otra cuenta**.
-* **Endpoints:**
-  * `POST /sites`: Registra un nuevo sitio.
-  * `GET /sites`: Lista sitios (soporta filtro opcional `?accountId=<id>`).
-  * `GET /sites/:id`: Obtiene un sitio por ID (con los datos básicos de la cuenta dueña poblados).
-  * `PATCH /sites/:id`: Modifica la configuración de un sitio.
-  * `DELETE /sites/:id`: Elimina un sitio.
+## 3. Contrato OpenAPI (Backend -> Frontend)
+
+La comunicación entre frontend y backend se rige por una especificación **OpenAPI 3.0** generada desde NestJS (`@nestjs/swagger`) como única fuente de verdad:
+
+1. **Definición en backend**:
+   - Los DTOs de entrada y respuesta (`Create*Dto`, `Update*Dto`, `*ResponseDto`) declaran metadatos con `@ApiProperty` / `@ApiPropertyOptional`.
+   - Los controladores anotan tags, `operationId`, seguridad (`@ApiBearerAuth()`) y respuestas (`@ApiOkResponse`, `@ApiCreatedResponse`, etc.).
+   - `backend/src/swagger.ts` centraliza `createOpenApiDocument(app)` con `DocumentBuilder`.
+   - En runtime, el backend sirve Swagger UI en `http://localhost:3001/api` y la spec JSON en `http://localhost:3001/api-json`.
+2. **Exportación de la especificación**:
+   - `cd backend && npm run openapi` compila y ejecuta `backend/src/openapi.ts`, generando `backend/openapi.json`.
+3. **Generación de tipos y consumo en frontend**:
+   - `cd frontend && npm run api:types` ejecuta `openapi-typescript ../backend/openapi.json -o src/lib/api-types.ts`.
+   - `frontend/src/lib/api.ts` instancia `createClient<paths>({ baseUrl })` con `openapi-fetch` y el middleware `withAuth`.
+
+Al agregar o modificar cualquier endpoint o DTO en `backend/`, el flujo estándar es:
+1. Actualizar DTOs/controladores y decoradores Swagger.
+2. Ejecutar `npm run openapi` en `backend/`.
+3. Ejecutar `npm run api:types` y `npm run typecheck` en `frontend/`.
 
 ---
 
-## 4. Requerimientos Pendientes del Enunciado (Roadmap)
+## 4. Modelo de dominio implementado
 
-Según **`Search service.pdf`**, para completar el sistema se requerirán las siguientes etapas:
+### `Account` (`backend/src/accounts/`)
+Representa la cuenta titular propietaria de los sitios y del API Key de búsqueda.
+- Campos: `_id`, `name`, `email` (único, lowercase), `apiKey` (UUID generado con `crypto.randomUUID()`, índice único), `auth0Id` (opcional, sparse), `createdAt`, `updatedAt`.
+- Virtual `sites`: relación 1:N hacia `Site` (`localField: '_id'`, `foreignField: 'accountId'`).
+- Endpoints (protegidos por Bearer JWT):
+  - `POST /accounts`
+  - `GET /accounts`
+  - `GET /accounts/:id`
+  - `PATCH /accounts/:id`
+  - `POST /accounts/:id/regenerate-api-key`
+  - `DELETE /accounts/:id`
 
-### 1. Entidad `ExtractedDocument` (Página / Documento extraído)
-* Representa los datos extraídos de cada página visitada.
-* Campos sugeridos:
-  * `siteId`: ObjectId referenciando a `Site`.
-  * `url`: string (URL de la página visitada).
-  * `name` / `title`: string (título extraído).
-  * `description`: string (descripción extraída de metatags o párrafos).
-  * `content`: string (contenido de texto).
-  * `crawledAt`: Date.
-* **Índice de Texto `$text`:** Configurar un índice compuesto de texto sobre `name`, `description` y `content` para permitir búsquedas eficientes por palabras clave.
+### `Site` (`backend/src/sites/`)
+Representa la configuración de crawling de un sitio web perteneciente a una cuenta.
+- Campos: `_id`, `accountId` (ObjectId requerido con índice hacia `Account`), `name`, `url`, `maxDepth` (default `2`), `frequency` (default `'daily'`), `extractorSnippet`, `pageResolverSnippet` (opcional), `lastSnapshotId` (ObjectId opcional hacia el último `Snapshot` exitoso, usado como referencia en búsquedas), `lastCrawledAt` (Date opcional), `createdAt`, `updatedAt`.
+- Reglas de negocio:
+  - `SitesService.create()` verifica la existencia de `accountId` antes de persistir.
+  - `UpdateSiteDto` omite `accountId` (`OmitType`) para impedir la transferencia de titularidad de un sitio.
+- Endpoints (protegidos por Bearer JWT):
+  - `POST /sites`
+  - `GET /sites` (filtro opcional `?accountId=<objectId>`)
+  - `GET /sites/:id`
+  - `PATCH /sites/:id`
+  - `DELETE /sites/:id`
 
-### 2. Entidad `Snapshot` (Fotos de ejecución del Crawler)
-* El PDF menciona: *"desde la aplicación, se deberá permitir acceder a las diferentes fotos/snapshots que capturó el job/tarea de un sitio. Por cada 'foto', se deberá poder navegar por los diferentes documentos extraídos"*.
-* Modela cada corrida histórica del crawler con su estado, fecha de inicio/fin y cantidad de páginas procesadas.
+### `Snapshot` (`backend/src/snapshots/`)
+Modela cada corrida del crawler sobre un sitio (unifica el historial de fotos de `/sites/[id]` y el monitoreo de corridas de `/monitor`).
+- Campos: `_id`, `siteId` (ObjectId ref `Site`), `accountId` (ObjectId ref `Account`), `status` (`running | completed | partial | failed`), `startedAt`, `finishedAt`, `pagesVisited`, `documentsCount`, `errorsCount`, `crawlErrors` (`[{ url, message }]`), `createdAt`, `updatedAt`.
+- Reglas de negocio:
+  - Al finalizar en `completed` o `partial`, actualiza automáticamente `Site.lastSnapshotId` y `Site.lastCrawledAt`.
+  - Eliminar un snapshot elimina en cascada sus `ExtractedDocument`.
+- Endpoints (protegidos por Bearer JWT):
+  - `POST /snapshots`
+  - `GET /snapshots` (filtros opcionales `?siteId=<id>&accountId=<id>`)
+  - `GET /snapshots/:id`
+  - `PATCH /snapshots/:id`
+  - `DELETE /snapshots/:id`
 
-### 3. Endpoint de Búsqueda Externa (`GET /search`)
-* Formato especificado en el PDF:
-  ```http
-  GET /search?q=palabra1+palabra2
-  Authorization: <API Key generada>
-  ```
-* Lógica requerida:
-  1. Extraer el token de `Authorization` y buscar la cuenta asociada a ese `apiKey`. Si no existe, responder 401 Unauthorized.
-  2. Obtener los IDs de los sitios pertenecientes a esa cuenta.
-  3. Ejecutar la consulta en MongoDB usando `$text: { $search: q }` acotada a los sitios de esa cuenta, ordenada por relevancia (`score: { $meta: 'textScore' }`).
-  4. Retornar la lista de documentos extraídos.
+### `ExtractedDocument` (`backend/src/documents/`)
+Representa los datos extraídos de cada página visitada dentro de un snapshot.
+- Campos: `_id`, `siteId`, `snapshotId`, `accountId`, `name`, `url`, `description`, `content`, `httpStatus`, `extra` (opcional, para campos adicionales de `extractorSnippet`), `crawledAt`, `createdAt`, `updatedAt`.
+- Índices: índice compuesto `$text` sobre `name` (peso 10), `description` (peso 5) y `content` (peso 1) para búsquedas por relevancia (`textScore`), más índices `{ snapshotId: 1, siteId: 1 }` y `{ accountId: 1, snapshotId: 1 }`.
+- Endpoints (protegidos por Bearer JWT):
+  - `POST /documents`
+  - `GET /documents` (filtros opcionales `?snapshotId=<id>&siteId=<id>&accountId=<id>`)
+  - `GET /documents/:id`
+  - `DELETE /documents/:id`
 
-### 4. Motor de Crawling y Scheduler
-* Sistema de tareas programadas (jobs) disparadas según la `frequency` configurada en cada sitio.
-* Descarga de HTML con Cheerio.
-* Ejecución segura en sandbox (módulo `vm` de Node.js) del `extractorSnippet` y del `pageResolverSnippet`.
-* Respeto del límite de niveles de hojas (`maxDepth`).
-
-### 5. Integración con Auth0 / Google SSO
-* Proteger endpoints administrativos mediante validación de JWT emitidos por Auth0.
-* Vinculación del usuario logueado con el campo `auth0Id` de la entidad `Account`.
+### Sistema (`backend/src/app.controller.ts`)
+- `GET /` (`@Public()`) — respuesta base del servicio.
+- `GET /health` (`@Public()`) — verificación de estado (`{ status, timestamp }`) para monitoreo y healthchecks de despliegue.
 
 ---
 
-## 5. Estructura de Carpetas del Proyecto
+## 5. Estado de integración y trabajo pendiente
+
+### Integrado actualmente
+- Autenticación SSO con Auth0 en frontend (`next-auth` con `trustHost: true` para reverse proxy) y validación JWT RS256 contra JWKS en backend (`JwtAuthGuard` + tests unitarios con servidor JWKS local).
+- Contrato OpenAPI 3.0 (`backend/openapi.json`) consumido con `openapi-typescript` + `openapi-fetch`.
+- Persistencia real en MongoDB Atlas para `Account`, `Site`, `Snapshot` y `ExtractedDocument` (con índice `$text` y `Site.lastSnapshotId`), conectada a `/sites`, `/sites/[id]`, `/sites/[id]/docs/[docId]`, `/monitor` y `/config`.
+- Motor de crawling en `backend/src/crawler/` (`cheerio`, sandbox `node:vm` con timeout de 2s, timeout HTTP de 10s, tope de 50 páginas por corrida, BFS por `maxDepth`, resolver same-origin por defecto, disparo manual `POST /sites/:id/crawl` y scheduler `@Cron` con `@nestjs/schedule`).
+- Búsqueda externa (`GET /search?q=<keyphrase>`, filtro opcional `&siteId=<id>`) en `backend/src/search/`: ruta `@Public()` autenticada por header `Authorization: <apiKey>`, consulta `$text` de MongoDB acotada al **último snapshot** (`Site.lastSnapshotId`) de los sitios de la cuenta, ordenada por relevancia (`textScore`), conectada desde `/playground`.
+- Empaquetado de producción para **Coolify** mediante `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile` (`output: "standalone"`) y `.env.example` raíz.
+
+---
+
+## 6. Estructura del repositorio
 
 ```text
 searchsvc/
+├── docker-compose.yml                  # Orquestación de producción (Coolify) para backend y frontend
+├── .env.example                        # Variables de entorno requeridas en Coolify
+├── Search Service.pdf                  # Enunciado de requerimientos
+├── agents.md                           # Contexto y guía técnica del proyecto
 ├── backend/
-│   ├── .env                              # Variables de entorno activas (MONGODB_URI)
-│   ├── package.json                      # Dependencias y scripts del backend
-│   ├── nest-cli.json                     # Configuración del CLI de NestJS
-│   ├── tsconfig.json                     # TypeScript config (nodenext)
-│   └── src/
-│       ├── main.ts                       # Bootstrap de NestJS con ValidationPipe global
-│       ├── app.module.ts                 # Módulo raíz (conecta MongooseModule.forRootAsync y submódulos)
-├── frontend/                             # Aplicación web Next.js
-├── Search Service.pdf                    # Enunciado original completo
-└── agents.md                             # Este documento de contexto
-    ├── app.controller.ts             # Health check básico
-    ├── app.service.ts                # Servicio base
-    │
-    ├── accounts/                     # Dominio de Cuentas / Usuarios
-    │   ├── schemas/account.schema.ts # Esquema MongoDB y virtuals de Account
-    │   ├── dto/create-account.dto.ts # DTO de validación para creación
-    │   ├── dto/update-account.dto.ts # DTO de actualización
-    │   ├── accounts.controller.ts    # Endpoints HTTP (/accounts)
-    │   ├── accounts.service.ts       # Operaciones de base de datos
-    │   └── accounts.module.ts        # Registro y exportación de AccountsService
-    │
-    └── sites/                        # Dominio de Sitios a crawlear
-        ├── schemas/site.schema.ts    # Esquema MongoDB de Site (referencia a Account)
-        ├── dto/create-site.dto.ts    # DTO de validación para creación
-        ├── dto/update-site.dto.ts    # DTO con OmitType para bloquear cambio de dueño
-        ├── sites.controller.ts       # Endpoints HTTP (/sites)
-        ├── sites.service.ts          # Operaciones de base de datos y validación de FK
-        └── sites.module.ts           # Registro del módulo
+│   ├── Dockerfile                      # Build multi-stage NestJS + healthcheck /health
+│   ├── .env.example                    # PORT, MONGODB_URI, CORS_ORIGIN, AUTH0_ISSUER, AUTH0_AUDIENCE
+│   ├── openapi.json                    # Especificación OpenAPI 3.0 generada
+│   ├── package.json
+│   ├── nest-cli.json
+│   ├── tsconfig.json
+│   ├── src/
+│   │   ├── main.ts                     # Bootstrap, CORS, ValidationPipe y Swagger (/api, /api-json)
+│   │   ├── swagger.ts                  # DocumentBuilder compartido
+│   │   ├── openapi.ts                  # Generador CLI de openapi.json
+│   │   ├── app.module.ts               # Módulo raíz (Mongoose, AuthModule, Accounts, Sites)
+│   │   ├── app.controller.ts           # Endpoints públicos (/, /health)
+│   │   ├── auth/                       # JwtStrategy, JwtAuthGuard, @Public, @CurrentUser, AuthModule, spec
+│   │   ├── common/
+│   │   │   ├── dto/                    # DeleteResponseDto, HealthResponseDto
+│   │   │   └── pipes/                  # ParseObjectIdPipe
+│   │   ├── accounts/                   # Módulo de cuentas (schema, dto, controller, service)
+│   │   ├── sites/                      # Módulo de sitios (schema, dto, controller, service)
+│   │   ├── snapshots/                  # Módulo de snapshots y corridas del crawler
+│   │   ├── documents/                  # Módulo de documentos extraídos (con índice $text)
+│   │   ├── crawler/                    # Motor BFS con Cheerio, sandbox vm, POST /sites/:id/crawl y scheduler
+│   │   └── search/                     # Endpoint público GET /search con API Key y búsqueda $text
+│   └── test/
+│       └── app.e2e-spec.ts             # Pruebas E2E de API con JWKS local
+└── frontend/
+    ├── Dockerfile                      # Build multi-stage Next.js standalone
+    ├── .env.example                    # AUTH_SECRET, AUTH_AUTH0_*, AUTH0_AUDIENCE, NEXT_PUBLIC_API_URL
+    ├── package.json
+    └── src/
+        ├── auth.ts                     # Configuración Auth.js v5 + proveedor Auth0
+        ├── app/
+        │   ├── api/auth/[...nextauth]/ # Handlers Auth.js (/api/auth/*)
+        │   └── ...                     # Rutas App Router (/sites, /monitor, /playground, /config)
+        ├── components/                 # Componentes UI, AuthGate y componentes de dominio
+        ├── context/AppContext.tsx      # Estado global sincronizado con el backend vía OpenAPI
+        ├── lib/
+        │   ├── config.ts               # Configuración centralizada de URLs
+        │   ├── api-types.ts            # Tipos generados por openapi-typescript
+        │   └── api.ts                  # Cliente tipado openapi-fetch + middleware Bearer
+        └── types/index.ts              # Tipos de dominio del frontend
 ```
 
 ---
 
-## 6. Comandos de Operación
+## 7. Comandos habituales
 
 ```bash
-# Iniciar en modo desarrollo con recarga automática:
-npm run start:dev
+# Backend (desde backend/)
+npm run start:dev          # Desarrollo con hot-reload (puerto 3001)
+npm run build              # Compilación TypeScript
+npm run openapi            # Actualiza backend/openapi.json
+npm run lint               # Oxlint type-aware
+npm run test               # Tests unitarios (incluye JwtAuthGuard con JWKS local)
+npm run test:e2e           # Tests de integración contra MongoDB
 
-# Compilar para producción (TypeScript nodenext):
-npm run build
-
-# Ejecutar el linter (Oxlint):
-npm run lint
-
-# Ejecutar tests unitarios (Vitest):
-npm run test
+# Frontend (desde frontend/)
+npm run api:types          # Regenera src/lib/api-types.ts desde ../backend/openapi.json
+npm run dev                # Desarrollo (puerto 3000)
+npm run typecheck          # Verificación estricta de tipos (tsc --noEmit)
+npm run lint               # ESLint
+npm run build              # Build de producción Next.js
 ```
