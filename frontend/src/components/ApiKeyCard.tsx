@@ -98,7 +98,7 @@ export default function ApiKeyCard({ apiKey, onRegenerate }: ApiKeyCardProps) {
               type="text"
               readOnly
               value={apiKey}
-              className="bg-slate-950/80 border-slate-800 text-sm font-bold font-mono tracking-wider text-emerald-400 focus:outline-none select-all cursor-text py-2"
+              className="bg-slate-950/80 border-slate-800 text-xs font-bold font-mono text-emerald-400 focus:outline-none select-all cursor-text py-2"
             />
           </div>
           <div className="flex items-center gap-2 shrink-0 self-end mb-0.5">

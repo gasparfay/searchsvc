@@ -70,7 +70,7 @@ export default function RequestInspector({
             <Label htmlFor="siteScopeSelect" className="text-slate-300 font-medium text-xs whitespace-nowrap">
               Ámbito de búsqueda:
             </Label>
-            <div className="w-72">
+            <div className="w-80 sm:w-96">
               <Select
                 id="siteScopeSelect"
                 value={selectedSiteId}

@@ -4,6 +4,7 @@ import { useState, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
+import { shortId } from "@/lib/utils";
 import { IconTrash } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -125,10 +126,10 @@ export default function SiteDetailPage({
             </CardDescription>
           </div>
           {activeSnapshot && (
-            <Badge variant="outline" className="font-mono text-slate-600 bg-slate-50">
+            <Badge variant="outline" className="font-mono text-slate-600 bg-slate-50" title={activeSnapshot.id}>
               Snapshot activo:{" "}
               <strong className="text-emerald-700 ml-1">
-                {activeSnapshot.id}
+                {shortId(activeSnapshot.id)}
               </strong>
             </Badge>
           )}

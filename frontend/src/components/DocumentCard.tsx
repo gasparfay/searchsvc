@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ExtractedDocument } from "@/types";
+import { shortId } from "@/lib/utils";
 
 interface DocumentCardProps {
   document: ExtractedDocument;
@@ -16,8 +17,11 @@ export default function DocumentCard({ document, siteId }: DocumentCardProps) {
         <h3 className="text-sm font-semibold leading-snug text-slate-900 group-hover:text-emerald-900 line-clamp-2">
           {document.name}
         </h3>
-        <span className="text-[10px] text-slate-400 font-mono shrink-0">
-          {document.id}
+        <span
+          className="text-[10px] text-slate-400 font-mono shrink-0"
+          title={document.id}
+        >
+          {shortId(document.id)}
         </span>
       </div>
 
@@ -30,7 +34,7 @@ export default function DocumentCard({ document, siteId }: DocumentCardProps) {
       </p>
 
       <div className="mt-3 pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] text-slate-400">
-        <span>{document.crawledAt?.split(" ")[0]}</span>
+        <span>{document.crawledAt}</span>
         <span className="text-emerald-700 font-medium group-hover:underline inline-flex items-center gap-1">
           Ver detalle →
         </span>

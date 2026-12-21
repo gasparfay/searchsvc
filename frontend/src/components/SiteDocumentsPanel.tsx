@@ -1,6 +1,7 @@
 "use client";
 
 import type { Site, CrawlSnapshot, ExtractedDocument } from "@/types";
+import { shortId } from "@/lib/utils";
 import { IconPlay } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,8 +56,8 @@ export default function SiteDocumentsPanel({
     <Card>
       <CardHeader className="flex-row items-center justify-between p-4 px-6 border-b border-slate-100 flex-wrap gap-4">
         <div>
-          <CardTitle className="text-xs uppercase tracking-wider">
-            Documentos Extraídos del Snapshot ({activeSnapshot ? activeSnapshot.id : "—"})
+          <CardTitle className="text-xs uppercase tracking-wider" title={activeSnapshot?.id}>
+            Documentos Extraídos del Snapshot ({activeSnapshot ? shortId(activeSnapshot.id) : "—"})
           </CardTitle>
           <CardDescription>
             Mostrando {docs.length} documentos indexados.

@@ -1,4 +1,5 @@
 import type { CrawlSnapshot } from "@/types";
+import { shortId } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
 interface SnapshotBarProps {
@@ -20,32 +21,41 @@ export default function SnapshotBar({
     );
   }
 
-
-
   return (
-    <div className="flex items-center gap-3 overflow-x-auto pb-1">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
       {snapshots.map((snap) => {
         const isSelected = activeSnapshotId === snap.id;
-        const isOk = snap.estado === "ok";
+        const badgeVariant =
+          snap.estado === "ok"
+            ? "success"
+            : snap.estado === "parcial"
+              ? "warning"
+              : "destructive";
+        const badgeLabel =
+          snap.estado === "ok"
+            ? "OK"
+            : snap.estado === "parcial"
+              ? "Parcial"
+              : "Error";
 
         return (
           <button
             key={snap.id}
             type="button"
             onClick={() => onSelect(snap.id)}
-            className={`flex-shrink-0 text-left p-3.5 rounded-lg border transition-all text-xs cursor-pointer min-w-[210px] ${
+            title={snap.id}
+            className={`text-left p-3.5 rounded-lg border transition-all text-xs cursor-pointer ${
               isSelected
                 ? "bg-emerald-50/60 border-emerald-400 ring-2 ring-emerald-400/20"
                 : "bg-slate-50 border-slate-200 hover:bg-slate-100/70"
             }`}
           >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="font-bold font-mono text-slate-900">{snap.id}</span>
-              <Badge
-                variant={isOk ? "success" : "warning"}
-                className="text-[10px] font-bold"
-              >
-                {isOk ? "OK" : "Parcial"}
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="font-bold font-mono text-slate-900">
+                {shortId(snap.id)}
+              </span>
+              <Badge variant={badgeVariant} className="text-[10px] font-bold">
+                {badgeLabel}
               </Badge>
             </div>
             <div className="text-slate-600 font-medium mb-1">{snap.fecha}</div>

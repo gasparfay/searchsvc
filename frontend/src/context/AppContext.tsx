@@ -55,6 +55,7 @@ function formatIsoDate(iso?: string): string {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+    hour12: false,
   }).format(date);
 }
 
@@ -93,7 +94,7 @@ function mapApiSnapshotToCrawlJob(
   return {
     id: snap._id,
     siteId: snap.siteId,
-    sitio: siteNameById.get(snap.siteId) ?? snap.siteId,
+    sitio: siteNameById.get(snap.siteId) ?? "Sitio eliminado",
     inicio: formatIsoDate(snap.startedAt),
     duracion: formatDuration(snap.startedAt, snap.finishedAt),
     paginas: snap.pagesVisited,

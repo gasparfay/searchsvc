@@ -2,6 +2,11 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Site, SiteDocument } from './schemas/site.schema.js';
+import { Snapshot, SnapshotDocument } from '../snapshots/schemas/snapshot.schema.js';
+import {
+  ExtractedDocument,
+  ExtractedDocumentModel,
+} from '../documents/schemas/extracted-document.schema.js';
 import { CreateSiteDto } from './dto/create-site.dto.js';
 import { UpdateSiteDto } from './dto/update-site.dto.js';
 import { AccountsService } from '../accounts/accounts.service.js';
@@ -11,6 +16,10 @@ export class SitesService {
   constructor(
     @InjectModel(Site.name)
     private readonly siteModel: Model<SiteDocument>,
+    @InjectModel(Snapshot.name)
+    private readonly snapshotModel: Model<SnapshotDocument>,
+    @InjectModel(ExtractedDocument.name)
+    private readonly documentModel: Model<ExtractedDocumentModel>,
     private readonly accountsService: AccountsService,
   ) {}
 
@@ -73,6 +82,10 @@ export class SitesService {
     if (!result) {
       throw new NotFoundException(`Site with ID "${id}" not found`);
     }
+    await Promise.all([
+      this.snapshotModel.deleteMany({ siteId: result._id }).exec(),
+      this.documentModel.deleteMany({ siteId: result._id }).exec(),
+    ]);
     return { deleted: true };
   }
 }

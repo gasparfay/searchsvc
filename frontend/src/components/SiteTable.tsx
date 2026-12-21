@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { Site } from "@/types";
+import { shortId } from "@/lib/utils";
 import { IconSites, IconEye, IconEdit, IconTrash } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -87,22 +88,24 @@ export default function SiteTable({
                 >
                   {s.name}
                 </Link>
-                <div className="text-xs mt-0.5 font-mono text-slate-400">{s._id}</div>
+                <div className="text-[11px] mt-0.5 font-mono text-slate-400" title={s._id}>
+                  {shortId(s._id)}
+                </div>
               </TableCell>
-              <TableCell className="font-mono text-slate-600">
+              <TableCell className="font-mono text-slate-600 max-w-[240px] truncate" title={s.url}>
                 {s.url}
               </TableCell>
-              <TableCell className="text-slate-500">
+              <TableCell className="text-slate-500 whitespace-nowrap">
                 <span className="font-semibold text-slate-700">{s.maxDepth}</span>{" "}
                 {s.maxDepth === 1 ? "nivel" : "niveles"}
               </TableCell>
-              <TableCell className="text-slate-500">
+              <TableCell className="text-slate-500 whitespace-nowrap">
                 {s.frequency}
               </TableCell>
-              <TableCell>
+              <TableCell className="whitespace-nowrap">
                 <div className="text-slate-800">{s.lastRunDate || "Sin corridas"}</div>
               </TableCell>
-              <TableCell className="text-sm font-semibold text-slate-900">
+              <TableCell className="text-sm font-semibold text-slate-900 whitespace-nowrap">
                 {(s.docsCount || 0).toLocaleString("es")}
               </TableCell>
               <TableCell>
