@@ -9,12 +9,21 @@ import AccountProfileCard from "@/components/AccountProfileCard";
 import ConfirmModal from "@/components/ConfirmModal";
 
 export default function ConfigPage() {
-  const { account, updateAccount, regenerateApiKey } = useApp();
+  const { account, apiError, updateAccount, regenerateApiKey } = useApp();
   const [showRegenerateConfirm, setShowRegenerateConfirm] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  function handleRegenerar() {
-    regenerateApiKey();
-    setShowRegenerateConfirm(false);
+  async function handleRegenerar() {
+    try {
+      setActionError(null);
+      await regenerateApiKey();
+      setShowRegenerateConfirm(false);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "No se pudo regenerar el API Key."
+      );
+      setShowRegenerateConfirm(false);
+    }
   }
 
   return (
@@ -23,6 +32,12 @@ export default function ConfigPage() {
         breadcrumb="CONFIGURACIÓN / CUENTA"
         title="Configuración de Cuenta"
       />
+
+      {(apiError || actionError) && (
+        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {apiError || actionError}
+        </div>
+      )}
 
       {/* Panel 1: API Key Centralizada */}
       <ApiKeyCard

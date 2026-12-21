@@ -3,7 +3,7 @@
  * Configured via NEXT_PUBLIC_API_URL environment variable with fallback for development.
  */
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 export const SEARCH_ENDPOINT_PATH = "/search";
 

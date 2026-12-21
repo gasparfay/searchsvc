@@ -1,0 +1,1710 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "getRoot",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Endpoint raíz del servicio",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Verificación de estado del servicio",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/accounts": {
+      "post": {
+        "operationId": "createAccount",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos de cuenta inválidos"
+          },
+          "409": {
+            "description": "Email o API Key ya registrado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Crear una nueva cuenta",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "get": {
+        "operationId": "listAccounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccountResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Listar todas las cuentas registradas",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/accounts/{id}": {
+      "get": {
+        "operationId": "getAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId de la cuenta",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID con formato inválido"
+          },
+          "404": {
+            "description": "Cuenta no encontrada"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Obtener una cuenta por ID",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "patch": {
+        "operationId": "updateAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId de la cuenta",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos o ID inválidos"
+          },
+          "404": {
+            "description": "Cuenta no encontrada"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Actualizar datos de una cuenta",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteAccount",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId de la cuenta",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID con formato inválido"
+          },
+          "404": {
+            "description": "Cuenta no encontrada"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Eliminar una cuenta",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/accounts/{id}/regenerate-api-key": {
+      "post": {
+        "operationId": "regenerateAccountApiKey",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId de la cuenta",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID con formato inválido"
+          },
+          "404": {
+            "description": "Cuenta no encontrada"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Regenerar el API Key UUID de la cuenta",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/sites": {
+      "post": {
+        "operationId": "createSite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSiteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetros del sitio inválidos"
+          },
+          "404": {
+            "description": "Cuenta titular no encontrada"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Registrar un nuevo sitio para crawling",
+        "tags": [
+          "sites"
+        ]
+      },
+      "get": {
+        "operationId": "listSites",
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "description": "ObjectId de la cuenta para filtrar sus sitios",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SiteResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "accountId con formato inválido"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Listar sitios registrados (opcionalmente filtrados por cuenta)",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/sites/{id}": {
+      "get": {
+        "operationId": "getSite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId del sitio",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID con formato inválido"
+          },
+          "404": {
+            "description": "Sitio no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Obtener configuración de un sitio por ID",
+        "tags": [
+          "sites"
+        ]
+      },
+      "patch": {
+        "operationId": "updateSite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId del sitio",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSiteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos o ID inválidos"
+          },
+          "404": {
+            "description": "Sitio no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Actualizar configuración de un sitio",
+        "tags": [
+          "sites"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteSite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId del sitio",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID con formato inválido"
+          },
+          "404": {
+            "description": "Sitio no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Eliminar un sitio",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/snapshots": {
+      "post": {
+        "operationId": "createSnapshot",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSnapshotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetros inválidos"
+          },
+          "404": {
+            "description": "Sitio no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Registrar un nuevo snapshot / corrida de crawling",
+        "tags": [
+          "snapshots"
+        ]
+      },
+      "get": {
+        "operationId": "listSnapshots",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "ObjectId del sitio para filtrar sus snapshots",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "description": "ObjectId de la cuenta para listar corridas en monitoreo",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SnapshotResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtro con ObjectId inválido"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Listar snapshots / corridas (filtrables por siteId o accountId)",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/snapshots/{id}": {
+      "get": {
+        "operationId": "getSnapshot",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId del snapshot",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID con formato inválido"
+          },
+          "404": {
+            "description": "Snapshot no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Obtener detalle de un snapshot por ID",
+        "tags": [
+          "snapshots"
+        ]
+      },
+      "patch": {
+        "operationId": "updateSnapshot",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId del snapshot",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSnapshotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos o ID inválidos"
+          },
+          "404": {
+            "description": "Snapshot no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Actualizar estado o métricas de un snapshot",
+        "tags": [
+          "snapshots"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteSnapshot",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId del snapshot",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID con formato inválido"
+          },
+          "404": {
+            "description": "Snapshot no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Eliminar un snapshot y sus documentos extraídos",
+        "tags": [
+          "snapshots"
+        ]
+      }
+    },
+    "/documents": {
+      "post": {
+        "operationId": "createDocument",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDocumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos inválidos"
+          },
+          "404": {
+            "description": "Snapshot no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Guardar un documento extraído asociado a un snapshot",
+        "tags": [
+          "documents"
+        ]
+      },
+      "get": {
+        "operationId": "listDocuments",
+        "parameters": [
+          {
+            "name": "snapshotId",
+            "required": false,
+            "in": "query",
+            "description": "ObjectId del snapshot",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "ObjectId del sitio",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "description": "ObjectId de la cuenta",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtro con ObjectId inválido"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Listar documentos extraídos (filtrables por snapshotId, siteId o accountId)",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/documents/{id}": {
+      "get": {
+        "operationId": "getDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId del documento",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID con formato inválido"
+          },
+          "404": {
+            "description": "Documento no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Obtener un documento extraído por ID",
+        "tags": [
+          "documents"
+        ]
+      },
+      "delete": {
+        "operationId": "deleteDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId del documento",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID con formato inválido"
+          },
+          "404": {
+            "description": "Documento no encontrado"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Eliminar un documento extraído",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/sites/{id}/crawl": {
+      "post": {
+        "operationId": "triggerSiteCrawl",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "ObjectId del sitio a crawlear",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID con formato inválido"
+          },
+          "404": {
+            "description": "Sitio no encontrado"
+          },
+          "409": {
+            "description": "Ya hay un crawl en curso para este sitio"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ejecutar una corrida manual del crawler para un sitio",
+        "tags": [
+          "sites"
+        ]
+      }
+    },
+    "/search": {
+      "get": {
+        "operationId": "searchDocuments",
+        "parameters": [
+          {
+            "name": "authorization",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Palabras clave (keyphrase) a buscar mediante índice $text",
+            "schema": {
+              "example": "productos oferta",
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "ObjectId opcional para acotar la búsqueda a un sitio de la cuenta",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetro q faltante o siteId inválido"
+          },
+          "401": {
+            "description": "Header Authorization faltante o API Key inválida"
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Buscar documentos extraídos por keyphrase usando API Key",
+        "tags": [
+          "search"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Search Service API",
+    "description": "API REST para gestión de cuentas, configuración de sitios web a crawlear, inspección de snapshots y búsqueda full-text.",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "system",
+      "description": "Estado y verificación del servicio"
+    },
+    {
+      "name": "accounts",
+      "description": "Gestión de cuentas y API Keys"
+    },
+    {
+      "name": "sites",
+      "description": "Configuración de sitios a crawlear"
+    },
+    {
+      "name": "snapshots",
+      "description": "Snapshots y corridas históricas del crawler"
+    },
+    {
+      "name": "documents",
+      "description": "Documentos extraídos e indexados"
+    },
+    {
+      "name": "search",
+      "description": "Búsqueda full-text externa autenticada por API Key"
+    }
+  ],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      },
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "description": "API Key UUID asignada a la cuenta para consultas de búsqueda"
+      }
+    },
+    "schemas": {
+      "HealthResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-10-05T21:00:00.000Z"
+          }
+        },
+        "required": [
+          "status",
+          "timestamp"
+        ]
+      },
+      "CreateAccountDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nombre del titular de la cuenta",
+            "example": "Gaspar Fay"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Correo electrónico único de la cuenta",
+            "example": "gasparfay@gmail.com"
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "API Key opcional; si se omite, se genera un UUID automáticamente",
+            "format": "uuid"
+          },
+          "auth0Id": {
+            "type": "string",
+            "description": "Identificador de usuario SSO (Auth0 / Google)",
+            "example": "google-oauth2|10928374651928374"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ]
+      },
+      "AccountResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "description": "Identificador único de la cuenta (ObjectId)",
+            "example": "6701c8b4f2a4a12e8c9d0001"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nombre del titular de la cuenta",
+            "example": "Gaspar Fay"
+          },
+          "email": {
+            "type": "string",
+            "description": "Correo electrónico único de la cuenta",
+            "example": "gasparfay@gmail.com"
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "API Key UUID utilizada para autenticar búsquedas en GET /search",
+            "format": "uuid",
+            "example": "123e4567-e89b-12d3-a456-426614174000"
+          },
+          "auth0Id": {
+            "type": "string",
+            "description": "Identificador de usuario vinculado vía SSO (Auth0 / Google)",
+            "example": "google-oauth2|10928374651928374"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Fecha de creación en formato ISO 8601",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Fecha de última actualización en formato ISO 8601",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "_id",
+          "name",
+          "email",
+          "apiKey"
+        ]
+      },
+      "UpdateAccountDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nombre del titular de la cuenta",
+            "example": "Gaspar Fay"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Correo electrónico único de la cuenta",
+            "example": "gasparfay@gmail.com"
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "API Key opcional; si se omite, se genera un UUID automáticamente",
+            "format": "uuid"
+          },
+          "auth0Id": {
+            "type": "string",
+            "description": "Identificador de usuario SSO (Auth0 / Google)",
+            "example": "google-oauth2|10928374651928374"
+          }
+        }
+      },
+      "DeleteResponseDto": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "description": "Indica si el recurso fue eliminado correctamente",
+            "example": true
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
+      "CreateSiteDto": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "Identificador de la cuenta titular (ObjectId)",
+            "example": "6701c8b4f2a4a12e8c9d0001"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nombre identificatorio del sitio",
+            "example": "Documentación Corporativa"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL base del sitio a visitar/crawlear",
+            "example": "https://example.com"
+          },
+          "maxDepth": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Cantidad de niveles de hojas a inspeccionar (por defecto: 2)",
+            "example": 2
+          },
+          "frequency": {
+            "type": "string",
+            "description": "Frecuencia con la que se ejecuta el crawling (por defecto: daily)",
+            "example": "Cada 24 horas"
+          },
+          "extractorSnippet": {
+            "type": "string",
+            "description": "Snippet JavaScript (Cheerio) para extraer datos de cada página",
+            "example": "function extract(request, response) { const $ = response.body; return [{ name: $('title').text(), url: request.url, description: $('p').first().text() }]; }"
+          },
+          "pageResolverSnippet": {
+            "type": "string",
+            "description": "Snippet JavaScript opcional para resolver los enlaces a visitar",
+            "example": "function pageResolver(request, response) { const $ = response.body; const links = []; $('a[href]').each(function () { links.push($(this).attr('href')); }); return links; }"
+          }
+        },
+        "required": [
+          "accountId",
+          "name",
+          "url",
+          "extractorSnippet"
+        ]
+      },
+      "SiteResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "description": "Identificador único del sitio (ObjectId)",
+            "example": "6701c8b4f2a4a12e8c9d0002"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "Identificador de la cuenta titular del sitio (ObjectId)",
+            "example": "6701c8b4f2a4a12e8c9d0001"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nombre identificatorio del sitio",
+            "example": "Documentación Corporativa"
+          },
+          "url": {
+            "type": "string",
+            "description": "URL base del sitio a crawlear",
+            "format": "uri",
+            "example": "https://example.com"
+          },
+          "maxDepth": {
+            "type": "number",
+            "description": "Profundidad máxima de enlaces a seguir desde la portada",
+            "minimum": 1,
+            "default": 2,
+            "example": 2
+          },
+          "frequency": {
+            "type": "string",
+            "description": "Frecuencia o expresión de programación del crawling",
+            "default": "daily",
+            "example": "Cada 24 horas"
+          },
+          "extractorSnippet": {
+            "type": "string",
+            "description": "Snippet JavaScript (Cheerio) para extraer documentos de cada página",
+            "example": "function extract(request, response) { const $ = response.body; return [{ name: $('title').text(), url: request.url, description: $('p').first().text() }]; }"
+          },
+          "pageResolverSnippet": {
+            "type": "string",
+            "description": "Snippet JavaScript opcional para resolver enlaces a visitar",
+            "example": "function pageResolver(request, response) { const $ = response.body; const links = []; $('a[href]').each(function () { links.push($(this).attr('href')); }); return links; }"
+          },
+          "lastSnapshotId": {
+            "type": "string",
+            "description": "ObjectId del último snapshot exitoso del sitio (usado en búsquedas)",
+            "example": "6701c8b4f2a4a12e8c9d0010"
+          },
+          "lastCrawledAt": {
+            "type": "string",
+            "description": "Fecha de la última corrida completada (ISO 8601)",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Fecha de creación en formato ISO 8601",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "Fecha de última actualización en formato ISO 8601",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "_id",
+          "accountId",
+          "name",
+          "url",
+          "maxDepth",
+          "frequency",
+          "extractorSnippet"
+        ]
+      },
+      "UpdateSiteDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nombre identificatorio del sitio",
+            "example": "Documentación Corporativa"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL base del sitio a visitar/crawlear",
+            "example": "https://example.com"
+          },
+          "maxDepth": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Cantidad de niveles de hojas a inspeccionar (por defecto: 2)",
+            "example": 2
+          },
+          "frequency": {
+            "type": "string",
+            "description": "Frecuencia con la que se ejecuta el crawling (por defecto: daily)",
+            "example": "Cada 24 horas"
+          },
+          "extractorSnippet": {
+            "type": "string",
+            "description": "Snippet JavaScript (Cheerio) para extraer datos de cada página",
+            "example": "function extract(request, response) { const $ = response.body; return [{ name: $('title').text(), url: request.url, description: $('p').first().text() }]; }"
+          },
+          "pageResolverSnippet": {
+            "type": "string",
+            "description": "Snippet JavaScript opcional para resolver los enlaces a visitar",
+            "example": "function pageResolver(request, response) { const $ = response.body; const links = []; $('a[href]').each(function () { links.push($(this).attr('href')); }); return links; }"
+          }
+        }
+      },
+      "CreateSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "ObjectId del sitio crawleado",
+            "example": "6701c8b4f2a4a12e8c9d0002"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "partial",
+              "failed"
+            ],
+            "type": "string",
+            "description": "Estado inicial de la corrida",
+            "example": "completed"
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "Fecha de inicio de la corrida (ISO 8601)",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "description": "Fecha de finalización de la corrida (ISO 8601)",
+            "format": "date-time"
+          },
+          "pagesVisited": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cantidad de páginas visitadas"
+          },
+          "documentsCount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cantidad de documentos extraídos"
+          },
+          "errorsCount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cantidad de errores registrados"
+          }
+        },
+        "required": [
+          "siteId"
+        ]
+      },
+      "CrawlErrorEntryDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "https://example.com/broken"
+          },
+          "message": {
+            "type": "string",
+            "example": "HTTP 404 Not Found"
+          }
+        },
+        "required": [
+          "url",
+          "message"
+        ]
+      },
+      "SnapshotResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "description": "Identificador único del snapshot (ObjectId)",
+            "example": "6701c8b4f2a4a12e8c9d0010"
+          },
+          "siteId": {
+            "type": "string",
+            "description": "ObjectId del sitio asociado",
+            "example": "6701c8b4f2a4a12e8c9d0002"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "ObjectId de la cuenta titular",
+            "example": "6701c8b4f2a4a12e8c9d0001"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "partial",
+              "failed"
+            ],
+            "type": "string",
+            "description": "Estado de la corrida del crawler",
+            "example": "completed"
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "Fecha de inicio en formato ISO 8601",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "description": "Fecha de finalización en formato ISO 8601",
+            "format": "date-time"
+          },
+          "pagesVisited": {
+            "type": "number",
+            "description": "Cantidad de páginas visitadas",
+            "example": 12
+          },
+          "documentsCount": {
+            "type": "number",
+            "description": "Cantidad de documentos extraídos",
+            "example": 10
+          },
+          "errorsCount": {
+            "type": "number",
+            "description": "Cantidad de errores durante el crawl",
+            "example": 0
+          },
+          "crawlErrors": {
+            "description": "Detalle de errores ocurridos durante el crawl",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrawlErrorEntryDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "_id",
+          "siteId",
+          "accountId",
+          "status",
+          "startedAt",
+          "pagesVisited",
+          "documentsCount",
+          "errorsCount"
+        ]
+      },
+      "UpdateSnapshotDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "partial",
+              "failed"
+            ],
+            "type": "string",
+            "description": "Estado inicial de la corrida",
+            "example": "completed"
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "Fecha de inicio de la corrida (ISO 8601)",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "description": "Fecha de finalización de la corrida (ISO 8601)",
+            "format": "date-time"
+          },
+          "pagesVisited": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cantidad de páginas visitadas"
+          },
+          "documentsCount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cantidad de documentos extraídos"
+          },
+          "errorsCount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cantidad de errores registrados"
+          }
+        }
+      },
+      "CreateDocumentDto": {
+        "type": "object",
+        "properties": {
+          "snapshotId": {
+            "type": "string",
+            "description": "ObjectId del snapshot al que pertenece el documento",
+            "example": "6701c8b4f2a4a12e8c9d0010"
+          },
+          "name": {
+            "type": "string",
+            "description": "Título o nombre extraído de la página",
+            "example": "Catálogo de Productos"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "URL de la página visitada",
+            "example": "https://example.com/catalogo"
+          },
+          "description": {
+            "type": "string",
+            "description": "Descripción extraída (og:description, meta description o párrafo)",
+            "example": "Listado completo de productos disponibles."
+          },
+          "content": {
+            "type": "string",
+            "description": "Texto extraído indexable por el motor de búsqueda",
+            "example": "Contenido completo de la página visitada..."
+          },
+          "httpStatus": {
+            "type": "number",
+            "minimum": 100,
+            "maximum": 599,
+            "description": "Código de estado HTTP obtenido al visitar la página",
+            "example": 200
+          },
+          "extra": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Campos adicionales devueltos por un extractorSnippet personalizado"
+          },
+          "crawledAt": {
+            "type": "string",
+            "description": "Fecha de captura (ISO 8601)",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "snapshotId",
+          "name",
+          "url"
+        ]
+      },
+      "DocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "description": "Identificador único del documento extraído (ObjectId)",
+            "example": "6701c8b4f2a4a12e8c9d0020"
+          },
+          "siteId": {
+            "type": "string",
+            "description": "ObjectId del sitio asociado",
+            "example": "6701c8b4f2a4a12e8c9d0002"
+          },
+          "snapshotId": {
+            "type": "string",
+            "description": "ObjectId del snapshot donde fue capturado",
+            "example": "6701c8b4f2a4a12e8c9d0010"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "ObjectId de la cuenta titular",
+            "example": "6701c8b4f2a4a12e8c9d0001"
+          },
+          "name": {
+            "type": "string",
+            "description": "Título o nombre extraído de la página",
+            "example": "Catálogo de Productos"
+          },
+          "url": {
+            "type": "string",
+            "description": "URL de la página visitada",
+            "format": "uri",
+            "example": "https://example.com/catalogo"
+          },
+          "description": {
+            "type": "string",
+            "description": "Descripción extraída de la página",
+            "example": "Listado completo de productos disponibles."
+          },
+          "content": {
+            "type": "string",
+            "description": "Texto extraído e indexado",
+            "example": "Contenido completo de la página visitada..."
+          },
+          "httpStatus": {
+            "type": "number",
+            "description": "Código de estado HTTP de la respuesta",
+            "example": 200
+          },
+          "extra": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Campos adicionales devueltos por el extractorSnippet"
+          },
+          "crawledAt": {
+            "type": "string",
+            "description": "Fecha de captura en formato ISO 8601",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "_id",
+          "siteId",
+          "snapshotId",
+          "accountId",
+          "name",
+          "url",
+          "description",
+          "content",
+          "httpStatus",
+          "crawledAt"
+        ]
+      }
+    }
+  }
+}

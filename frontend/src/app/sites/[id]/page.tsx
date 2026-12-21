@@ -27,13 +27,15 @@ export default function SiteDetailPage({
 }) {
   const { id: siteId } = use(params);
   const router = useRouter();
-  const { sites, snapshots, documents, deleteSite, triggerCrawl } = useApp();
+  const { sites, snapshots, documents, isLoading, crawlingSiteIds, deleteSite, triggerCrawl } = useApp();
 
   const site = sites.find((s) => s._id === siteId);
+  const isCrawling = site ? crawlingSiteIds.includes(site._id) : false;
   const siteSnapshots = site ? snapshots.filter((snap) => snap.siteId === site._id) : [];
 
   const [userSelectedSnapshotId, setUserSelectedSnapshotId] = useState<string | null>(null);
   const [querySearch, setQuerySearch] = useState("");
+  const [crawlError, setCrawlError] = useState<string | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const activeSnapshot =
@@ -49,6 +51,14 @@ export default function SiteDetailPage({
         (doc) => doc.siteId === site._id && doc.snapshotId === activeSnapshot.id
       )
     : [];
+
+  if (isLoading) {
+    return (
+      <PageContainer className="flex items-center justify-center min-h-[400px]">
+        <p className="text-sm text-slate-500">Cargando sitio...</p>
+      </PageContainer>
+    );
+  }
 
   if (!site) {
     return (
@@ -66,15 +76,22 @@ export default function SiteDetailPage({
     );
   }
 
-  function handleTriggerCrawl() {
-    if (site) {
-      triggerCrawl(site._id);
+  async function handleTriggerCrawl() {
+    if (!site) return;
+    setCrawlError(null);
+    try {
+      await triggerCrawl(site._id);
+      setUserSelectedSnapshotId(null);
+    } catch (err) {
+      setCrawlError(
+        err instanceof Error ? err.message : "No se pudo ejecutar el crawl."
+      );
     }
   }
 
-  function handleDeleteSite() {
+  async function handleDeleteSite() {
     if (site) {
-      deleteSite(site._id);
+      await deleteSite(site._id);
       setShowDeleteModal(false);
       router.push("/sites");
     }
@@ -85,9 +102,16 @@ export default function SiteDetailPage({
       {/* Encabezado del Sitio */}
       <SiteHeader
         site={site}
-        onCrawl={handleTriggerCrawl}
+        isCrawling={isCrawling}
+        onCrawl={() => void handleTriggerCrawl()}
         onDelete={() => setShowDeleteModal(true)}
       />
+
+      {crawlError && (
+        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {crawlError}
+        </div>
+      )}
 
       {/* Panel 1: Snapshots Históricos */}
       <Card className="mb-6">
@@ -126,8 +150,9 @@ export default function SiteDetailPage({
         activeSnapshot={activeSnapshot}
         docs={docs}
         querySearch={querySearch}
+        isCrawling={isCrawling}
         onQuerySearchChange={setQuerySearch}
-        onTriggerCrawl={handleTriggerCrawl}
+        onTriggerCrawl={() => void handleTriggerCrawl()}
       />
 
       {/* Modal de confirmación para eliminar */}

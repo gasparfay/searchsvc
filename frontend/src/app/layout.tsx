@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { SessionProvider } from "next-auth/react";
 import "./globals.css";
-import Sidebar from "@/components/Sidebar";
 import { AppProvider } from "@/context/AppContext";
+import AuthGate from "@/components/AuthGate";
 
 export const metadata: Metadata = {
   title: "SearchSvc Admin",
@@ -16,14 +17,11 @@ export default function RootLayout({
   return (
     <html lang="es" className="h-full">
       <body className="h-full antialiased overflow-hidden">
-        <AppProvider>
-          <div className="flex h-screen w-screen overflow-hidden">
-            <Sidebar />
-            <main className="flex-1 overflow-hidden h-full">
-              {children}
-            </main>
-          </div>
-        </AppProvider>
+        <SessionProvider>
+          <AppProvider>
+            <AuthGate>{children}</AuthGate>
+          </AppProvider>
+        </SessionProvider>
       </body>
     </html>
   );

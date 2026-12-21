@@ -7,11 +7,17 @@ import { Badge } from "@/components/ui/badge";
 
 interface SiteHeaderProps {
   site: Site;
+  isCrawling?: boolean;
   onCrawl: () => void;
   onDelete: () => void;
 }
 
-export default function SiteHeader({ site, onCrawl, onDelete }: SiteHeaderProps) {
+export default function SiteHeader({
+  site,
+  isCrawling = false,
+  onCrawl,
+  onDelete,
+}: SiteHeaderProps) {
   return (
     <div className="flex items-start justify-between mb-6 flex-wrap gap-4">
       <div>
@@ -42,9 +48,9 @@ export default function SiteHeader({ site, onCrawl, onDelete }: SiteHeaderProps)
       </div>
 
       <div className="flex items-center gap-3">
-        <Button onClick={onCrawl}>
+        <Button onClick={onCrawl} disabled={isCrawling}>
           <IconPlay />
-          Ejecutar Crawl Ahora
+          {isCrawling ? "Crawleando..." : "Ejecutar Crawl Ahora"}
         </Button>
 
         <Link href={`/sites/${site._id}/edit`}>

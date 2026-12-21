@@ -12,8 +12,9 @@ import ConfirmModal from "@/components/ConfirmModal";
 import { IconTrash } from "@/components/icons";
 
 export default function SitesPage() {
-  const { sites, jobs, deleteSite } = useApp();
+  const { sites, jobs, isLoading, apiError, deleteSite, refreshData } = useApp();
   const [siteToDelete, setSiteToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   return (
@@ -29,16 +30,34 @@ export default function SitesPage() {
         }
       />
 
+      {/* API Error Banner */}
+      {(apiError || deleteError) && (
+        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 flex items-center justify-between gap-4">
+          <span>{apiError || deleteError}</span>
+          {apiError && (
+            <Button variant="outline" size="sm" onClick={() => void refreshData()}>
+              Reintentar
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* Stats Widgets */}
       <SitesStats sites={sites} jobs={jobs} />
 
       {/* Sites Table */}
-      <SiteTable
-        sites={sites}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onRequestDelete={setSiteToDelete}
-      />
+      {isLoading ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+          Cargando sitios desde la API...
+        </div>
+      ) : (
+        <SiteTable
+          sites={sites}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onRequestDelete={setSiteToDelete}
+        />
+      )}
 
       {/* Delete confirmation modal */}
       <ConfirmModal
@@ -57,10 +76,18 @@ export default function SitesPage() {
         confirmLabel="Sí, Eliminar Sitio"
         cancelLabel="Cancelar"
         confirmVariant="destructive"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (siteToDelete) {
-            deleteSite(siteToDelete.id);
-            setSiteToDelete(null);
+            try {
+              setDeleteError(null);
+              await deleteSite(siteToDelete.id);
+              setSiteToDelete(null);
+            } catch (err) {
+              setDeleteError(
+                err instanceof Error ? err.message : "No se pudo eliminar el sitio."
+              );
+              setSiteToDelete(null);
+            }
           }
         }}
         onCancel={() => setSiteToDelete(null)}

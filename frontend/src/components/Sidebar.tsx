@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { signOut, useSession } from "next-auth/react";
 import { useApp } from "@/context/AppContext";
 
 import { IconSites, IconMonitor, IconPlayground, IconConfig } from "@/components/icons";
@@ -15,11 +16,15 @@ const NAV = [
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const { account } = useApp();
+  const { data: session } = useSession();
+  const { account, isLoading, apiError } = useApp();
 
-  const initials = account.name
-    ? account.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()
-    : "JS";
+  const displayName = account.name || session?.user?.name || "Usuario";
+  const displayEmail = account.email || session?.user?.email || "";
+
+  const initials = displayName
+    ? displayName.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()
+    : "--";
 
   return (
     <aside className="flex flex-col h-full shrink-0" style={{
@@ -41,9 +46,23 @@ export default function Sidebar() {
           </div>
           <span className="text-base font-bold tracking-wider" style={{ color: "#e2e8f4" }}>SEARCHSVC</span>
         </Link>
-        <div className="text-xs flex items-center gap-1.5" style={{ color: "#3ddc84", letterSpacing: "0.06em" }}>
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          SISTEMA ACTIVO
+        <div
+          className="text-xs flex items-center gap-1.5"
+          style={{
+            color: apiError ? "#f87171" : isLoading ? "#fbbf24" : "#3ddc84",
+            letterSpacing: "0.06em",
+          }}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              apiError
+                ? "bg-red-400"
+                : isLoading
+                  ? "bg-amber-400 animate-pulse"
+                  : "bg-emerald-400"
+            }`}
+          />
+          {apiError ? "API SIN CONEXIÓN" : isLoading ? "CONECTANDO API..." : "API CONECTADA"}
         </div>
       </div>
 
@@ -94,10 +113,17 @@ export default function Sidebar() {
             {initials}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium truncate group-hover:text-emerald-400 transition-colors" style={{ color: "#c8d8ec" }}>{account.name}</div>
-            <div className="text-xs truncate" style={{ color: "#5a7a9a" }}>{account.email}</div>
+            <div className="text-sm font-medium truncate group-hover:text-emerald-400 transition-colors" style={{ color: "#c8d8ec" }}>{displayName}</div>
+            <div className="text-xs truncate" style={{ color: "#5a7a9a" }}>{displayEmail}</div>
           </div>
         </Link>
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="mt-2 w-full rounded-md border border-slate-700/80 px-3 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:border-slate-500 hover:bg-slate-800/70 hover:text-slate-200 cursor-pointer"
+        >
+          Cerrar sesión
+        </button>
       </div>
     </aside>
   );

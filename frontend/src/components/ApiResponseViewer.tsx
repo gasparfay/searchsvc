@@ -19,6 +19,9 @@ interface ApiResponseViewerProps {
   rawHttpRequestString: string;
   activeTab: "cards" | "json" | "headers";
   onTabChange: (tab: "cards" | "json" | "headers") => void;
+  httpStatus?: number | null;
+  isSearching?: boolean;
+  hasSearched?: boolean;
 }
 
 export default function ApiResponseViewer({
@@ -27,8 +30,17 @@ export default function ApiResponseViewer({
   rawHttpRequestString,
   activeTab,
   onTabChange,
+  httpStatus = null,
+  isSearching = false,
+  hasSearched = false,
 }: ApiResponseViewerProps) {
   const jsonContent = JSON.stringify(documents, null, 2);
+
+  const statusLabel = isSearching
+    ? "Consultando..."
+    : httpStatus
+      ? `Respuesta HTTP ${httpStatus}${httpStatus === 200 ? " OK" : ""}`
+      : "Sin ejecutar aún";
 
   return (
     <Card className="mb-6">
@@ -39,7 +51,7 @@ export default function ApiResponseViewer({
         <CardHeader className="flex-row items-center justify-between p-4 px-6 border-b border-slate-100 flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <Badge variant="outline" className="font-mono text-xs bg-slate-100 text-slate-700 border-slate-200">
-              Respuesta HTTP 200 OK
+              {statusLabel}
             </Badge>
             <span className="text-xs text-slate-500">
               Documentos: <strong className="text-slate-800 font-mono">{documents.length}</strong>
@@ -55,17 +67,31 @@ export default function ApiResponseViewer({
 
         <CardContent className="p-6">
           <TabsContent value="cards" className="mt-0">
-            {documents.length === 0 ? (
+            {isSearching ? (
+              <div className="py-12 text-center text-sm text-slate-500">
+                Buscando en el índice $text de MongoDB...
+              </div>
+            ) : documents.length === 0 ? (
               <EmptyState
-                title="No hay documentos indexados aún"
-                description="Registrá un sitio en Mis Sitios para ver los documentos indexados aquí."
+                title={
+                  hasSearched
+                    ? "Sin resultados para esa búsqueda"
+                    : "Ejecutá una búsqueda para consultar la API"
+                }
+                description={
+                  hasSearched
+                    ? "Ningún documento del último snapshot de tus sitios coincidió con esa keyphrase."
+                    : "Ingresá una o más palabras clave arriba y presioná Buscar para consultar GET /search con tu API Key."
+                }
                 action={
-                  <Link
-                    href="/sites/new"
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-md text-xs font-semibold hover:bg-emerald-700 transition-colors"
-                  >
-                    + Registrar Primer Sitio
-                  </Link>
+                  sites.length === 0 ? (
+                    <Link
+                      href="/sites/new"
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-md text-xs font-semibold hover:bg-emerald-700 transition-colors"
+                    >
+                      + Registrar Primer Sitio
+                    </Link>
+                  ) : undefined
                 }
               />
             ) : (

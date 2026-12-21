@@ -31,8 +31,8 @@ export default function NewSitePage() {
       <SiteForm
         submitLabel="Guardar y Registrar Sitio →"
         cancelHref="/sites"
-        onSubmit={(values) => {
-          addSite(values);
+        onSubmit={async (values) => {
+          await addSite(values);
           router.push("/sites");
         }}
       />

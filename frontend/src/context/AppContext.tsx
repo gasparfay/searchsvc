@@ -1,16 +1,16 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import type { Site, CrawlSnapshot, ExtractedDocument, CrawlJob, Account } from "@/types";
 import {
-  INITIAL_ACCOUNT,
-  INITIAL_SITES,
-  INITIAL_SNAPSHOTS,
-  INITIAL_DOCUMENTS,
-  INITIAL_JOBS,
-  createSampleCrawlData,
-  createMockCrawlRun,
-} from "@/data/mock-data";
+  api,
+  extractApiErrorMessage,
+  type ApiDocument,
+  type ApiSite,
+  type ApiSnapshot,
+  type ApiUpdateAccount,
+} from "@/lib/api";
 
 export interface CreateSiteInput {
   name: string;
@@ -27,123 +27,461 @@ interface AppContextType {
   snapshots: CrawlSnapshot[];
   documents: ExtractedDocument[];
   jobs: CrawlJob[];
-  addSite: (data: CreateSiteInput) => Site;
-  updateSite: (id: string, data: Partial<CreateSiteInput>) => void;
-  deleteSite: (id: string) => void;
-  triggerCrawl: (siteId: string) => void;
-  updateAccount: (data: Partial<Account>) => void;
-  regenerateApiKey: () => void;
+  isLoading: boolean;
+  crawlingSiteIds: string[];
+  apiError: string | null;
+  addSite: (data: CreateSiteInput) => Promise<Site>;
+  updateSite: (id: string, data: Partial<CreateSiteInput>) => Promise<Site>;
+  deleteSite: (id: string) => Promise<void>;
+  triggerCrawl: (siteId: string) => Promise<void>;
+  updateAccount: (data: ApiUpdateAccount) => Promise<Account>;
+  regenerateApiKey: () => Promise<Account>;
+  refreshData: () => Promise<void>;
+}
+
+const EMPTY_ACCOUNT: Account = {
+  _id: "",
+  name: "",
+  email: "",
+  apiKey: "",
+};
+
+function formatIsoDate(iso?: string): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("es-AR", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function formatDuration(startedAt: string, finishedAt?: string): string {
+  if (!finishedAt) return "En curso";
+  const start = new Date(startedAt).getTime();
+  const end = new Date(finishedAt).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end < start) return "—";
+  const totalSeconds = Math.max(1, Math.round((end - start) / 1000));
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+}
+
+function mapApiSnapshotToCrawlSnapshot(snap: ApiSnapshot): CrawlSnapshot {
+  return {
+    id: snap._id,
+    siteId: snap.siteId,
+    fecha: formatIsoDate(snap.startedAt),
+    docs: snap.documentsCount,
+    estado:
+      snap.status === "completed"
+        ? "ok"
+        : snap.status === "partial"
+          ? "parcial"
+          : "error",
+    duracion: formatDuration(snap.startedAt, snap.finishedAt),
+    pagesVisited: snap.pagesVisited,
+  };
+}
+
+function mapApiSnapshotToCrawlJob(
+  snap: ApiSnapshot,
+  siteNameById: Map<string, string>,
+): CrawlJob {
+  return {
+    id: snap._id,
+    siteId: snap.siteId,
+    sitio: siteNameById.get(snap.siteId) ?? snap.siteId,
+    inicio: formatIsoDate(snap.startedAt),
+    duracion: formatDuration(snap.startedAt, snap.finishedAt),
+    paginas: snap.pagesVisited,
+    docs: snap.documentsCount,
+    errores: snap.errorsCount,
+    estado:
+      snap.status === "running"
+        ? "corriendo"
+        : snap.status === "failed"
+          ? "error"
+          : "completado",
+  };
+}
+
+function mapApiDocumentToExtractedDocument(doc: ApiDocument): ExtractedDocument {
+  return {
+    id: doc._id,
+    siteId: doc.siteId,
+    snapshotId: doc.snapshotId,
+    name: doc.name,
+    url: doc.url,
+    description: doc.description,
+    content: doc.content,
+    crawledAt: formatIsoDate(doc.crawledAt),
+    httpStatus: doc.httpStatus,
+  };
+}
+
+function mapApiSiteToSite(
+  site: ApiSite,
+  snapshotsForSite: ApiSnapshot[] = [],
+): Site {
+  const latest =
+    (site.lastSnapshotId
+      ? snapshotsForSite.find((s) => s._id === site.lastSnapshotId)
+      : undefined) ?? snapshotsForSite[0];
+
+  return {
+    ...site,
+    docsCount: latest?.documentsCount ?? 0,
+    lastRunDate: latest ? formatIsoDate(latest.startedAt) : undefined,
+    lastRunStatus: latest
+      ? latest.status === "failed"
+        ? "error"
+        : "ok"
+      : undefined,
+  };
+}
+
+interface SessionUserHints {
+  name?: string | null;
+  email?: string | null;
+  auth0Id?: string;
+}
+
+async function fetchActiveAccountData(userHints?: SessionUserHints): Promise<{
+  account: Account;
+  sites: Site[];
+  snapshots: CrawlSnapshot[];
+  jobs: CrawlJob[];
+  documents: ExtractedDocument[];
+}> {
+  const { data: accounts, error: accountsError } = await api.GET("/accounts");
+  if (accountsError || !accounts) {
+    throw new Error(
+      extractApiErrorMessage(
+        accountsError,
+        "No se pudo conectar con la API de cuentas",
+      ),
+    );
+  }
+
+  const normalizedEmail = userHints?.email?.trim().toLowerCase();
+
+  let activeAccount =
+    (userHints?.auth0Id
+      ? accounts.find((acc) => acc.auth0Id === userHints.auth0Id)
+      : undefined) ??
+    (normalizedEmail
+      ? accounts.find((acc) => acc.email.toLowerCase() === normalizedEmail)
+      : undefined);
+
+  if (activeAccount && userHints?.auth0Id && !activeAccount.auth0Id) {
+    const { data: linked } = await api.PATCH("/accounts/{id}", {
+      params: { path: { id: activeAccount._id } },
+      body: { auth0Id: userHints.auth0Id },
+    });
+    if (linked) {
+      activeAccount = linked;
+    }
+  }
+
+  if (!activeAccount) {
+    const email = normalizedEmail || "user@searchsvc.local";
+    const name = userHints?.name?.trim() || email.split("@")[0] || "Usuario";
+    const { data: createdAccount, error: createError } = await api.POST(
+      "/accounts",
+      {
+        body: {
+          name,
+          email,
+          ...(userHints?.auth0Id ? { auth0Id: userHints.auth0Id } : {}),
+        },
+      },
+    );
+    if (createError || !createdAccount) {
+      throw new Error(
+        extractApiErrorMessage(
+          createError,
+          "No se pudo inicializar la cuenta para el usuario autenticado",
+        ),
+      );
+    }
+    activeAccount = createdAccount;
+  }
+
+  const [sitesRes, snapshotsRes, documentsRes] = await Promise.all([
+    api.GET("/sites", {
+      params: { query: { accountId: activeAccount._id } },
+    }),
+    api.GET("/snapshots", {
+      params: { query: { accountId: activeAccount._id } },
+    }),
+    api.GET("/documents", {
+      params: { query: { accountId: activeAccount._id } },
+    }),
+  ]);
+
+  if (sitesRes.error || !sitesRes.data) {
+    throw new Error(
+      extractApiErrorMessage(
+        sitesRes.error,
+        "No se pudieron cargar los sitios registrados",
+      ),
+    );
+  }
+
+  const rawSnapshots = snapshotsRes.data ?? [];
+  const rawDocuments = documentsRes.data ?? [];
+
+  const siteNameById = new Map(sitesRes.data.map((s) => [s._id, s.name]));
+  const snapshotsBySite = new Map<string, ApiSnapshot[]>();
+  for (const snap of rawSnapshots) {
+    const list = snapshotsBySite.get(snap.siteId) ?? [];
+    list.push(snap);
+    snapshotsBySite.set(snap.siteId, list);
+  }
+
+  return {
+    account: activeAccount,
+    sites: sitesRes.data.map((s) =>
+      mapApiSiteToSite(s, snapshotsBySite.get(s._id) ?? []),
+    ),
+    snapshots: rawSnapshots.map(mapApiSnapshotToCrawlSnapshot),
+    jobs: rawSnapshots.map((s) => mapApiSnapshotToCrawlJob(s, siteNameById)),
+    documents: rawDocuments.map(mapApiDocumentToExtractedDocument),
+  };
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-function generateObjectId(): string {
-  const timestamp = Math.floor(Date.now() / 1000).toString(16).padStart(8, "0");
-  const randomHex = Array.from({ length: 16 }, () =>
-    Math.floor(Math.random() * 16).toString(16)
-  ).join("");
-  return timestamp + randomHex;
-}
-
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [sites, setSites] = useState<Site[]>(INITIAL_SITES);
-  const [account, setAccount] = useState<Account>(INITIAL_ACCOUNT);
-  const [snapshots, setSnapshots] = useState<CrawlSnapshot[]>(INITIAL_SNAPSHOTS);
-  const [documents, setDocuments] = useState<ExtractedDocument[]>(INITIAL_DOCUMENTS);
-  const [jobs, setJobs] = useState<CrawlJob[]>(INITIAL_JOBS);
+  const { data: session, status } = useSession();
+  const [sites, setSites] = useState<Site[]>([]);
+  const [account, setAccount] = useState<Account>(EMPTY_ACCOUNT);
+  const [snapshots, setSnapshots] = useState<CrawlSnapshot[]>([]);
+  const [documents, setDocuments] = useState<ExtractedDocument[]>([]);
+  const [jobs, setJobs] = useState<CrawlJob[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [crawlingSiteIds, setCrawlingSiteIds] = useState<string[]>([]);
+  const [apiError, setApiError] = useState<string | null>(null);
 
-  function addSite(data: CreateSiteInput): Site {
-    const siteId = generateObjectId();
-    const cleanUrl = data.url.replace(/\/+$/, "");
-    const now = new Date().toISOString();
+  const sessionEmail = session?.user?.email;
+  const sessionName = session?.user?.name;
+  const sessionAuth0Id = session?.auth0Id;
 
-    const sample = createSampleCrawlData({ _id: siteId, name: data.name, url: cleanUrl });
+  const refreshData = useCallback(async () => {
+    if (status !== "authenticated") return;
+    setIsLoading(true);
+    setApiError(null);
 
-    const newSite: Site = {
-      _id: siteId,
-      accountId: account._id,
-      name: data.name,
-      url: cleanUrl,
-      maxDepth: data.maxDepth,
-      frequency: data.frequency,
-      extractorSnippet: data.extractorSnippet,
-      pageResolverSnippet: data.pageResolverSnippet,
-      docsCount: sample.documents.length,
-      lastRunDate: "Hoy, recién",
-      lastRunStatus: "ok",
-      createdAt: now,
-      updatedAt: now,
+    try {
+      const result = await fetchActiveAccountData({
+        name: sessionName,
+        email: sessionEmail,
+        auth0Id: sessionAuth0Id,
+      });
+      setAccount(result.account);
+      setSites(result.sites);
+      setSnapshots(result.snapshots);
+      setJobs(result.jobs);
+      setDocuments(result.documents);
+    } catch (err) {
+      setApiError(
+        extractApiErrorMessage(
+          err,
+          "No se pudo conectar con el backend. Verificá que el servidor esté activo.",
+        ),
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [status, sessionName, sessionEmail, sessionAuth0Id]);
+
+  useEffect(() => {
+    if (status !== "authenticated") {
+      return;
+    }
+
+    let cancelled = false;
+
+    fetchActiveAccountData({
+      name: sessionName,
+      email: sessionEmail,
+      auth0Id: sessionAuth0Id,
+    })
+      .then((result) => {
+        if (cancelled) return;
+        setAccount(result.account);
+        setSites(result.sites);
+        setSnapshots(result.snapshots);
+        setJobs(result.jobs);
+        setDocuments(result.documents);
+        setApiError(null);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setApiError(
+          extractApiErrorMessage(
+            err,
+            "No se pudo conectar con el backend. Verificá que el servidor esté activo.",
+          ),
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
     };
+  }, [status, sessionName, sessionEmail, sessionAuth0Id]);
 
-    setSites((prev) => [newSite, ...prev]);
-    setSnapshots((prev) => [...sample.snapshots, ...prev]);
-    setDocuments((prev) => [...sample.documents, ...prev]);
-    setJobs((prev) => [...sample.jobs, ...prev]);
+  async function addSite(data: CreateSiteInput): Promise<Site> {
+    if (!account._id) {
+      throw new Error("No hay una cuenta activa cargada desde el servidor.");
+    }
 
-    return newSite;
+    const cleanUrl = data.url.replace(/\/+$/, "");
+    const { data: created, error } = await api.POST("/sites", {
+      body: {
+        accountId: account._id,
+        name: data.name,
+        url: cleanUrl,
+        maxDepth: data.maxDepth,
+        frequency: data.frequency,
+        extractorSnippet: data.extractorSnippet,
+        ...(data.pageResolverSnippet
+          ? { pageResolverSnippet: data.pageResolverSnippet }
+          : {}),
+      },
+    });
+
+    if (error || !created) {
+      throw new Error(extractApiErrorMessage(error, "No se pudo registrar el sitio"));
+    }
+
+    const mapped = mapApiSiteToSite(created);
+    setSites((prev) => [mapped, ...prev]);
+    return mapped;
   }
 
-  function updateSite(id: string, data: Partial<CreateSiteInput>) {
+  async function updateSite(
+    id: string,
+    data: Partial<CreateSiteInput>,
+  ): Promise<Site> {
+    const payload = {
+      ...data,
+      ...(data.url ? { url: data.url.replace(/\/+$/, "") } : {}),
+    };
+
+    const { data: updated, error } = await api.PATCH("/sites/{id}", {
+      params: { path: { id } },
+      body: payload,
+    });
+
+    if (error || !updated) {
+      throw new Error(
+        extractApiErrorMessage(error, "No se pudo actualizar la configuración del sitio"),
+      );
+    }
+
+    let mergedSite: Site = mapApiSiteToSite(updated);
     setSites((prev) =>
-      prev.map((s) =>
-        s._id === id
-          ? {
-              ...s,
-              ...data,
-              updatedAt: new Date().toISOString(),
-            }
-          : s
-      )
+      prev.map((existing) => {
+        if (existing._id !== id) return existing;
+        mergedSite = {
+          ...existing,
+          ...updated,
+        };
+        return mergedSite;
+      }),
     );
 
     if (data.name) {
       setJobs((prev) =>
-        prev.map((j) => (j.siteId === id ? { ...j, sitio: data.name! } : j))
+        prev.map((j) => (j.siteId === id ? { ...j, sitio: data.name! } : j)),
       );
     }
+
+    return mergedSite;
   }
 
-  function deleteSite(id: string) {
+  async function deleteSite(id: string): Promise<void> {
+    const { error } = await api.DELETE("/sites/{id}", {
+      params: { path: { id } },
+    });
+
+    if (error) {
+      throw new Error(extractApiErrorMessage(error, "No se pudo eliminar el sitio"));
+    }
+
     setSites((prev) => prev.filter((s) => s._id !== id));
     setSnapshots((prev) => prev.filter((snap) => snap.siteId !== id));
     setDocuments((prev) => prev.filter((doc) => doc.siteId !== id));
     setJobs((prev) => prev.filter((job) => job.siteId !== id));
   }
 
-  function triggerCrawl(siteId: string) {
-    const targetSite = sites.find((s) => s._id === siteId);
-    if (!targetSite) return;
+  async function triggerCrawl(siteId: string): Promise<void> {
+    if (crawlingSiteIds.includes(siteId)) return;
+    setCrawlingSiteIds((prev) => [...prev, siteId]);
+    try {
+      const { error } = await api.POST("/sites/{id}/crawl", {
+        params: { path: { id: siteId } },
+      });
+      if (error) {
+        throw new Error(
+          extractApiErrorMessage(error, "No se pudo ejecutar el crawling del sitio"),
+        );
+      }
+      await refreshData();
+    } finally {
+      setCrawlingSiteIds((prev) => prev.filter((id) => id !== siteId));
+    }
+  }
 
-    const run = createMockCrawlRun(targetSite);
+  async function updateAccount(data: ApiUpdateAccount): Promise<Account> {
+    if (!account._id) {
+      throw new Error("No hay una cuenta activa cargada desde el servidor.");
+    }
 
-    setSnapshots((prev) => [run.snapshot, ...prev]);
-    setDocuments((prev) => [...run.documents, ...prev]);
-    setJobs((prev) => [run.job, ...prev]);
-    setSites((prev) =>
-      prev.map((s) =>
-        s._id === siteId
-          ? {
-              ...s,
-              docsCount: (s.docsCount || 0) + run.documents.length,
-              lastRunDate: "Hoy, recién",
-              lastRunStatus: "ok",
-              updatedAt: new Date().toISOString(),
-            }
-          : s
-      )
+    const { data: updated, error } = await api.PATCH("/accounts/{id}", {
+      params: { path: { id: account._id } },
+      body: data,
+    });
+
+    if (error || !updated) {
+      throw new Error(
+        extractApiErrorMessage(error, "No se pudieron guardar los datos de la cuenta"),
+      );
+    }
+
+    setAccount(updated);
+    return updated;
+  }
+
+  async function regenerateApiKey(): Promise<Account> {
+    if (!account._id) {
+      throw new Error("No hay una cuenta activa cargada desde el servidor.");
+    }
+
+    const { data: updated, error } = await api.POST(
+      "/accounts/{id}/regenerate-api-key",
+      {
+        params: { path: { id: account._id } },
+      },
     );
-  }
 
-  function updateAccount(data: Partial<Account>) {
-    setAccount((prev) => ({ ...prev, ...data }));
-  }
+    if (error || !updated) {
+      throw new Error(
+        extractApiErrorMessage(error, "No se pudo regenerar el API Key"),
+      );
+    }
 
-  function regenerateApiKey() {
-    const newKey =
-      typeof crypto !== "undefined" && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-    setAccount((prev) => ({ ...prev, apiKey: newKey }));
+    setAccount(updated);
+    return updated;
   }
 
   return (
@@ -154,12 +492,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         snapshots,
         documents,
         jobs,
+        isLoading,
+        crawlingSiteIds,
+        apiError,
         addSite,
         updateSite,
         deleteSite,
         triggerCrawl,
         updateAccount,
         regenerateApiKey,
+        refreshData,
       }}
     >
       {children}

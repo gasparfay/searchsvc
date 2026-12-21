@@ -19,18 +19,33 @@ import { IconCheck } from "@/components/icons";
 
 interface AccountProfileCardProps {
   account: Account;
-  onSave?: (name: string) => void;
+  onSave?: (name: string) => void | Promise<unknown>;
 }
 
 export default function AccountProfileCard({ account, onSave }: AccountProfileCardProps) {
-  const [nombre, setNombre] = useState(account.name);
+  const [draftName, setDraftName] = useState<string | null>(null);
   const [guardado, setGuardado] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function handleGuardar(e: React.FormEvent) {
+  const nombre = draftName ?? account.name;
+
+  async function handleGuardar(e: React.FormEvent) {
     e.preventDefault();
-    onSave?.(nombre);
-    setGuardado(true);
-    setTimeout(() => setGuardado(false), 2500);
+    setGuardando(true);
+    setError(null);
+    try {
+      await onSave?.(nombre.trim());
+      setDraftName(null);
+      setGuardado(true);
+      setTimeout(() => setGuardado(false), 2500);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "No se pudieron guardar los cambios."
+      );
+    } finally {
+      setGuardando(false);
+    }
   }
 
   return (
@@ -58,7 +73,7 @@ export default function AccountProfileCard({ account, onSave }: AccountProfileCa
                 type="text"
                 required
                 value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
+                onChange={(e) => setDraftName(e.target.value)}
                 className="py-2.5 text-sm bg-slate-50 border-slate-200 text-slate-900 focus:bg-white"
               />
             </div>
@@ -97,9 +112,17 @@ export default function AccountProfileCard({ account, onSave }: AccountProfileCa
           </Badge>
         </div>
 
+        {error && (
+          <div className="mx-6 my-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+            {error}
+          </div>
+        )}
+
         <CardFooter className="justify-end border-t border-slate-100">
-          <Button type="submit">
-            {guardado ? (
+          <Button type="submit" disabled={guardando || !account._id}>
+            {guardando ? (
+              "Guardando..."
+            ) : guardado ? (
               <>
                 <IconCheck />
                 Cambios Guardados

@@ -1,17 +1,11 @@
-export interface Site {
-  _id: string;
-  accountId: string;
-  name: string;
-  url: string;
-  maxDepth: number;
-  frequency: string;
-  extractorSnippet: string;
-  pageResolverSnippet?: string;
+import type { ApiAccount, ApiSite } from "@/lib/api";
+
+export type Account = ApiAccount;
+
+export interface Site extends ApiSite {
   docsCount: number;
   lastRunDate?: string;
   lastRunStatus?: "ok" | "error";
-  createdAt?: string;
-  updatedAt?: string;
 }
 
 export interface CrawlSnapshot {
@@ -34,14 +28,6 @@ export interface ExtractedDocument {
   content: string;
   crawledAt: string;
   httpStatus?: number;
-}
-
-export interface Account {
-  _id: string;
-  name: string;
-  email: string;
-  apiKey: string;
-  auth0Id?: string;
 }
 
 export interface CrawlJob {

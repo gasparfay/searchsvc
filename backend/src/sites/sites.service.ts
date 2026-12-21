@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Site, SiteDocument } from './schemas/site.schema.js';
@@ -15,7 +15,6 @@ export class SitesService {
   ) {}
 
   async create(createSiteDto: CreateSiteDto): Promise<SiteDocument> {
-    // Validar que la cuenta titular exista en la base de datos
     await this.accountsService.findOne(createSiteDto.accountId);
 
     const createdSite = new this.siteModel({
@@ -31,12 +30,15 @@ export class SitesService {
   }
 
   async findAll(accountId?: string): Promise<SiteDocument[]> {
+    if (accountId && !Types.ObjectId.isValid(accountId)) {
+      throw new BadRequestException(`Invalid accountId: "${accountId}"`);
+    }
     const filter = accountId ? { accountId: new Types.ObjectId(accountId) } : {};
-    return this.siteModel.find(filter).populate('accountId', 'name email apiKey').exec();
+    return this.siteModel.find(filter).sort({ createdAt: -1 }).exec();
   }
 
   async findOne(id: string): Promise<SiteDocument> {
-    const site = await this.siteModel.findById(id).populate('accountId', 'name email apiKey').exec();
+    const site = await this.siteModel.findById(id).exec();
     if (!site) {
       throw new NotFoundException(`Site with ID "${id}" not found`);
     }
@@ -44,11 +46,26 @@ export class SitesService {
   }
 
   async update(id: string, updateSiteDto: UpdateSiteDto): Promise<SiteDocument> {
-    const updated = await this.siteModel.findByIdAndUpdate(id, updateSiteDto, { new: true }).exec();
+    const updated = await this.siteModel
+      .findByIdAndUpdate(id, updateSiteDto, { returnDocument: 'after' })
+      .exec();
     if (!updated) {
       throw new NotFoundException(`Site with ID "${id}" not found`);
     }
     return updated;
+  }
+
+  async setLastSnapshot(
+    siteId: string,
+    snapshotId: string,
+    crawledAt: Date,
+  ): Promise<void> {
+    await this.siteModel
+      .findByIdAndUpdate(siteId, {
+        lastSnapshotId: new Types.ObjectId(snapshotId),
+        lastCrawledAt: crawledAt,
+      })
+      .exec();
   }
 
   async remove(id: string): Promise<{ deleted: boolean }> {
@@ -59,4 +76,3 @@ export class SitesService {
     return { deleted: true };
   }
 }
-

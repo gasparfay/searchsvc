@@ -9,7 +9,7 @@ interface SitesStatsProps {
 export default function SitesStats({ sites, jobs }: SitesStatsProps) {
   const totalSites = sites.length;
   const totalDocs = sites.reduce((a, s) => a + (s.docsCount || 0), 0);
-  const totalRunsToday = jobs.filter((j) => j.inicio.includes("Hoy")).length;
+  const totalRuns = jobs.length;
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
@@ -25,7 +25,7 @@ export default function SitesStats({ sites, jobs }: SitesStatsProps) {
       />
       <StatCard
         label="Corridas registradas"
-        value={totalRunsToday}
+        value={totalRuns}
         variant="default"
       />
     </div>

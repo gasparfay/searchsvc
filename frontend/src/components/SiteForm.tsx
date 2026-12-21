@@ -55,7 +55,7 @@ interface SiteFormValues {
 
 interface SiteFormProps {
   initialData?: Partial<SiteFormValues>;
-  onSubmit: (values: SiteFormValues) => void;
+  onSubmit: (values: SiteFormValues) => void | Promise<void>;
   cancelHref: string;
   submitLabel: string;
 }
@@ -76,17 +76,29 @@ export function SiteForm({
   const [pageResolverSnippet, setPageResolverSnippet] = useState(
     initialData?.pageResolverSnippet ?? DEFAULT_RESOLVER
   );
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    onSubmit({
-      name: name.trim(),
-      url: url.trim(),
-      maxDepth,
-      frequency,
-      extractorSnippet,
-      pageResolverSnippet: pageResolverSnippet.trim() ? pageResolverSnippet : undefined,
-    });
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await onSubmit({
+        name: name.trim(),
+        url: url.trim(),
+        maxDepth,
+        frequency,
+        extractorSnippet,
+        pageResolverSnippet: pageResolverSnippet.trim() ? pageResolverSnippet : undefined,
+      });
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Ocurrió un error al guardar el sitio."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -212,6 +224,12 @@ export function SiteForm({
           </div>
         </CardContent>
 
+        {submitError && (
+          <div className="mx-8 mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {submitError}
+          </div>
+        )}
+
         {/* Botones de acción */}
         <CardFooter className="justify-between px-8 py-5">
           <Link
@@ -220,8 +238,8 @@ export function SiteForm({
           >
             Cancelar
           </Link>
-          <Button type="submit" size="lg">
-            {submitLabel}
+          <Button type="submit" size="lg" disabled={submitting}>
+            {submitting ? "Guardando..." : submitLabel}
           </Button>
         </CardFooter>
       </form>

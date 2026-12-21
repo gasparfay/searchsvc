@@ -31,6 +31,16 @@ export class Site {
 
   @Prop({ required: false })
   pageResolverSnippet?: string;
+
+  @Prop({
+    type: MongooseSchema.Types.ObjectId,
+    ref: 'Snapshot',
+    required: false,
+  })
+  lastSnapshotId?: Types.ObjectId;
+
+  @Prop({ type: Date, required: false })
+  lastCrawledAt?: Date;
 }
 
 export const SiteSchema = SchemaFactory.createForClass(Site);

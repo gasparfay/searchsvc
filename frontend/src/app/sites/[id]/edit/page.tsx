@@ -17,9 +17,17 @@ export default function EditSitePage({
 }) {
   const { id } = use(params);
   const router = useRouter();
-  const { sites, updateSite } = useApp();
+  const { sites, isLoading, updateSite } = useApp();
 
   const site = sites.find((s) => s._id === id);
+
+  if (isLoading) {
+    return (
+      <PageContainer className="flex items-center justify-center min-h-[400px]">
+        <p className="text-sm text-slate-500">Cargando configuración del sitio...</p>
+      </PageContainer>
+    );
+  }
 
   if (!site) {
     return (
@@ -59,8 +67,8 @@ export default function EditSitePage({
         initialData={site}
         submitLabel="Guardar Cambios →"
         cancelHref={`/sites/${id}`}
-        onSubmit={(values) => {
-          updateSite(site._id, values);
+        onSubmit={async (values) => {
+          await updateSite(site._id, values);
           router.push(`/sites/${id}`);
         }}
       />

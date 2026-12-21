@@ -20,6 +20,7 @@ interface SiteDocumentsPanelProps {
   activeSnapshot?: CrawlSnapshot;
   docs: ExtractedDocument[];
   querySearch: string;
+  isCrawling?: boolean;
   onQuerySearchChange: (q: string) => void;
   onTriggerCrawl: () => void;
 }
@@ -30,6 +31,7 @@ export default function SiteDocumentsPanel({
   activeSnapshot,
   docs,
   querySearch,
+  isCrawling = false,
   onQuerySearchChange,
   onTriggerCrawl,
 }: SiteDocumentsPanelProps) {
@@ -40,9 +42,9 @@ export default function SiteDocumentsPanel({
         title="Este sitio aún no tiene documentos indexados"
         description={`Aún no se ha realizado ninguna corrida de crawler para ${site.name}. Presioná el botón a continuación para iniciar la primera indexación.`}
         action={
-          <Button onClick={onTriggerCrawl}>
+          <Button onClick={onTriggerCrawl} disabled={isCrawling}>
             <IconPlay />
-            Iniciar Primera Indexación
+            {isCrawling ? "Crawleando sitio..." : "Iniciar Primera Indexación"}
           </Button>
         }
       />
