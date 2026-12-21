@@ -1,88 +1,85 @@
 # Search Service (`searchsvc`)
 
-A web crawling and full-text search platform. It allows users to register websites, run scheduled extraction jobs to parse structured data with Cheerio, store documents in MongoDB, and query indexed content through a fast text search API.
+Plataforma de crawling y búsqueda full-text sobre sitios web. Permite:
 
-## Project Structure
-
-- **[`backend/`](./backend)**: RESTful API built with **NestJS**, **MongoDB** (Mongoose), **OpenAPI / Swagger**, and **Auth0 JWT** verification (port `3001`).
-- **[`frontend/`](./frontend)**: Web interface built with **Next.js** (App Router), **React**, **Tailwind CSS**, **Auth.js (Auth0)**, and a typed **OpenAPI** client (`openapi-fetch` + `openapi-typescript`) (port `3000`).
-- **[`backend/openapi.json`](./backend/openapi.json)**: Generated OpenAPI 3.0 specification consumed by the frontend.
+- **Registrar sitios** indicando URL base, profundidad máxima (`maxDepth`), frecuencia y snippets JavaScript (Cheerio) para extraer datos (`extract`) y resolver enlaces (`pageResolver`, opcional).
+- **Crawlear páginas** de forma programada (cron) o manual, guardando cada corrida como un **snapshot** con los documentos extraídos en MongoDB.
+- **Explorar y monitorear** corridas, snapshots y documentos desde el panel web.
+- **Buscar desde apps externas** mediante `GET /search?q=<keyphrase>` autenticado con `Authorization: <API Key>` (índice `$text` de MongoDB sobre el último snapshot de cada sitio).
+- **Autenticación SSO** con Auth0 (incluye Google ID) y validación JWT RS256 en el backend.
 
 ---
 
-## Getting Started
+## Estructura
 
-### Prerequisites
+- [`backend/`](./backend) — API REST en NestJS + Mongoose + Cheerio + Swagger/OpenAPI (puerto `3001`).
+- [`frontend/`](./frontend) — Panel web en Next.js (App Router) + Auth.js (Auth0) + cliente tipado OpenAPI (puerto `3000`).
+- [`docker-compose.yml`](./docker-compose.yml) — Orquestación lista para despliegue en Coolify.
+- [`backend/openapi.json`](./backend/openapi.json) — Especificación OpenAPI 3.0 compartida entre backend y frontend.
 
-- [Node.js](https://nodejs.org/) (v20+ recommended)
-- [MongoDB](https://www.mongodb.com/) instance (MongoDB Atlas)
-- [Auth0](https://auth0.com/) tenant (Regular Web Application + API with RS256)
+---
 
-### 1. Auth0 Configuration
+## Configuración de Auth0 (requerida)
 
-1. Create a **Regular Web Application** in Auth0:
-   - Allowed Callback URLs: `http://localhost:3000/api/auth/callback/auth0`
-   - Allowed Logout URLs: `http://localhost:3000`
-   - Allowed Web Origins: `http://localhost:3000`
-2. Create an **API** in Auth0:
-   - Identifier (`AUTH0_AUDIENCE`): `http://localhost:3001`
-   - Signing Algorithm: `RS256`
+Tanto en local como en producción se requiere un tenant de [Auth0](https://auth0.com/) con:
 
-### 2. Backend
+1. **Application** (tipo *Regular Web Application*):
+   - **Allowed Callback URLs:** `http://localhost:3000/api/auth/callback/auth0` *(sumar `https://<tu-frontend>/api/auth/callback/auth0` en producción)*
+   - **Allowed Logout URLs / Web Origins:** `http://localhost:3000` *(sumar `https://<tu-frontend>` en producción)*
+   - **Conexión SSO:** habilitar Google (`google-oauth2`) y/o *Username-Password-Authentication*.
+2. **API** (*Resource Server*):
+   - **Identifier (`AUTH0_AUDIENCE`):** `http://localhost:3001` *(debe coincidir en backend y frontend)*
+   - **Signing Algorithm:** `RS256`
+
+---
+
+## Despliegue en Coolify
+
+1. Crear un recurso **Docker Compose** apuntando a este repositorio (`/docker-compose.yml`).
+2. Si usás un MongoDB alojado en el mismo Coolify, activar **Connect To Predefined Network**.
+3. Asignar dominios HTTPS a `backend` (`:3001`) y `frontend` (`:3000`).
+4. Cargar las variables de entorno definidas en [`.env.example`](./.env.example):
+   - `MONGODB_URI`, `CORS_ORIGIN` (URL pública del frontend), `NEXT_PUBLIC_API_URL` (URL pública del backend, marcada **Available at Buildtime**), `AUTH0_ISSUER` *(con `/` al final)*, `AUTH_AUTH0_ISSUER`, `AUTH0_AUDIENCE`, `AUTH_AUTH0_ID`, `AUTH_AUTH0_SECRET`, `AUTH_SECRET`, `CRAWLER_MAX_PAGES`.
+5. Agregar la URL pública del frontend en la aplicación de Auth0 (Callback, Logout y Web Origins).
+6. Ejecutar **Deploy** (el backend expone healthcheck en `/health` y Swagger en `/api`).
+
+---
+
+## Desarrollo local
+
+**Requisitos:** Node.js 20+, instancia de MongoDB y el tenant de Auth0 configurado arriba.
 
 ```bash
+# Backend (puerto 3001 — Swagger en /api y /api-json)
 cd backend
 cp .env.example .env
-# Fill MONGODB_URI, AUTH0_ISSUER (with trailing slash) and AUTH0_AUDIENCE
 npm install
 npm run start:dev
-```
 
-- API base URL: `http://localhost:3001`
-- Swagger UI: `http://localhost:3001/api`
-- OpenAPI JSON: `http://localhost:3001/api-json`
-
-Run tests:
-
-```bash
-npm test
-npm run test:e2e
-```
-
-### 3. Frontend
-
-```bash
+# Frontend (puerto 3000)
 cd frontend
 cp .env.example .env.local
-# Fill AUTH_AUTH0_ID, AUTH_AUTH0_SECRET, AUTH_AUTH0_ISSUER, AUTH0_AUDIENCE
 npx auth secret
 npm install
 npm run dev
 ```
 
-- Web app: `http://localhost:3000`
-
-### 4. Syncing the OpenAPI Contract
-
-Whenever backend DTOs or endpoints change:
+### Sincronizar contrato OpenAPI
 
 ```bash
 cd backend && npm run openapi
 cd ../frontend && npm run api:types
 ```
 
-### 5. Deploying on Coolify (Docker Compose)
+### Tests
 
-The root [`docker-compose.yml`](./docker-compose.yml) builds both `backend` (port `3001`, healthcheck at `/health`) and `frontend` (port `3000`, Next.js standalone) and connects to MongoDB Atlas via `MONGODB_URI`:
-
-1. Create a **Docker Compose** resource in Coolify pointing to this repository (`docker-compose.yml`).
-2. Assign public HTTPS domains to `frontend` (`:3000`) and `backend` (`:3001`).
-3. Configure the environment variables listed in [`.env.example`](./.env.example) (making sure `NEXT_PUBLIC_API_URL` is available at build time and `CORS_ORIGIN` matches the frontend domain).
-4. Add the production frontend domain to your Auth0 application's **Allowed Callback URLs** (`https://<frontend-domain>/api/auth/callback/auth0`), **Allowed Logout URLs**, and **Allowed Web Origins**.
+```bash
+cd backend && npm test && npm run test:e2e
+```
 
 ---
 
-## Tech Stack
+## Stack
 
-- **Backend:** Node.js, NestJS, TypeScript, MongoDB / Mongoose, Passport JWT / JWKS, Swagger / OpenAPI, Vitest, Oxlint
-- **Frontend:** Next.js (App Router), React, TypeScript, Tailwind CSS, Auth.js (Auth0), `openapi-fetch`, `openapi-typescript`, ESLint
+- **Backend:** NestJS, TypeScript, MongoDB / Mongoose, Cheerio, `@nestjs/schedule`, Passport JWT / JWKS, Swagger / OpenAPI, Vitest, Oxlint.
+- **Frontend:** Next.js, React, TypeScript, Tailwind CSS, Auth.js (Auth0), `openapi-fetch`, `openapi-typescript`.
