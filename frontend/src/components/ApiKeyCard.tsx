@@ -87,8 +87,8 @@ export default function ApiKeyCard({ apiKey, onRegenerate }: ApiKeyCardProps) {
       </CardHeader>
 
       <CardContent className="p-6 space-y-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
-          <div className="flex-1 min-w-0 space-y-1.5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="flex-1 min-w-0 w-full space-y-1.5">
             <Label htmlFor="apiKeyInput" className="text-xs text-slate-400 font-medium">
               Clave de Autorización:
             </Label>

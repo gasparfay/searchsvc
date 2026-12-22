@@ -28,7 +28,7 @@ export default function SiteHeader({
           <IconArrowLeft />
           Volver a Mis Sitios
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <h1 className="text-2xl font-bold text-slate-900">{site.name}</h1>
           <Badge variant="success" dot>
             Programado: {site.frequency}
@@ -47,7 +47,7 @@ export default function SiteHeader({
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5 flex-wrap">
         <Button onClick={onCrawl} disabled={isCrawling}>
           <IconPlay />
           {isCrawling ? "Crawleando..." : "Ejecutar Crawl Ahora"}

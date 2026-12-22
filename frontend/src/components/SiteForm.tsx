@@ -105,7 +105,7 @@ export function SiteForm({
     <Card className="overflow-hidden">
       <form onSubmit={handleSubmit}>
         {/* Sección 1: Parámetros del sitio */}
-        <CardHeader className="p-8 pb-4">
+        <CardHeader className="p-4 sm:p-8 pb-4">
           <CardTitle className="text-xs uppercase tracking-wider">
             PARÁMETROS DEL SITIO
           </CardTitle>
@@ -114,7 +114,7 @@ export function SiteForm({
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="p-8 pt-2">
+        <CardContent className="p-4 sm:p-8 pt-2">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
               <Label htmlFor="siteNameInput" className="text-slate-600">
@@ -193,7 +193,7 @@ export function SiteForm({
         <Separator />
 
         {/* Sección 2: Snippets de JavaScript */}
-        <CardHeader className="p-8 pb-4">
+        <CardHeader className="p-4 sm:p-8 pb-4">
           <CardTitle className="text-xs uppercase tracking-wider">
             SNIPPETS JAVASCRIPT (CHEERIO)
           </CardTitle>
@@ -202,7 +202,7 @@ export function SiteForm({
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="p-8 pt-2">
+        <CardContent className="p-4 sm:p-8 pt-2">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <CodeEditor
               label="Document Extractor *"
@@ -231,7 +231,7 @@ export function SiteForm({
         )}
 
         {/* Botones de acción */}
-        <CardFooter className="justify-between px-8 py-5">
+        <CardFooter className="justify-between px-4 sm:px-8 py-5 flex-wrap gap-3">
           <Link
             href={cancelHref}
             className="text-sm font-medium text-slate-500 hover:text-slate-800 transition-colors"

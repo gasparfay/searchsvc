@@ -30,7 +30,7 @@ export default function PageContainer({
 }: PageContainerProps) {
   return (
     <div className={cn("h-full overflow-y-auto bg-slate-100", containerClassName)}>
-      <div className={cn("px-10 py-8", MAX_WIDTH_MAP[maxWidth], className)}>
+      <div className={cn("px-4 py-5 sm:px-6 sm:py-6 lg:px-10 lg:py-8", MAX_WIDTH_MAP[maxWidth], className)}>
         {children}
       </div>
     </div>

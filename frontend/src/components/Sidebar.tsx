@@ -14,7 +14,11 @@ const NAV = [
   { href: "/config",     label: "Configuración",  Icon: IconConfig     },
 ] as const;
 
-export default function Sidebar() {
+interface SidebarProps {
+  onNavigate?: () => void;
+}
+
+export default function Sidebar({ onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const { account, isLoading, apiError } = useApp();
@@ -34,18 +38,30 @@ export default function Sidebar() {
     }}>
       {/* Logo */}
       <div className="px-6 pt-7 pb-6" style={{ borderBottom: "1px solid #1e2d42" }}>
-        <Link href="/sites" className="flex items-center gap-3 mb-4 group">
-          <div className="w-9 h-9 flex items-center justify-center shrink-0" style={{
-            background: "#3ddc84",
-            clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-          }}>
-            <svg width="16" height="16" viewBox="0 0 12 12" fill="none">
-              <circle cx="5" cy="5" r="3.2" stroke="#0e1525" strokeWidth="1.6"/>
-              <line x1="7.5" y1="7.5" x2="10.5" y2="10.5" stroke="#0e1525" strokeWidth="1.6" strokeLinecap="round"/>
-            </svg>
-          </div>
-          <span className="text-base font-bold tracking-wider" style={{ color: "#e2e8f4" }}>SEARCHSVC</span>
-        </Link>
+        <div className="flex items-center justify-between mb-4">
+          <Link href="/sites" onClick={onNavigate} className="flex items-center gap-3 group">
+            <div className="w-9 h-9 flex items-center justify-center shrink-0" style={{
+              background: "#3ddc84",
+              clipPath: "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
+            }}>
+              <svg width="16" height="16" viewBox="0 0 12 12" fill="none">
+                <circle cx="5" cy="5" r="3.2" stroke="#0e1525" strokeWidth="1.6"/>
+                <line x1="7.5" y1="7.5" x2="10.5" y2="10.5" stroke="#0e1525" strokeWidth="1.6" strokeLinecap="round"/>
+              </svg>
+            </div>
+            <span className="text-base font-bold tracking-wider" style={{ color: "#e2e8f4" }}>SEARCHSVC</span>
+          </Link>
+          {onNavigate && (
+            <button
+              type="button"
+              aria-label="Cerrar menú"
+              onClick={onNavigate}
+              className="lg:hidden p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800"
+            >
+              ✕
+            </button>
+          )}
+        </div>
         <div
           className="text-xs flex items-center gap-1.5"
           style={{
@@ -78,6 +94,7 @@ export default function Sidebar() {
             <Link
               key={href}
               href={href}
+              onClick={onNavigate}
               className="flex items-center gap-3.5 px-4 py-3 rounded text-sm text-left w-full transition-all"
               style={{
                 background:    isActive ? "rgba(61,220,132,0.12)" : "transparent",
@@ -102,6 +119,7 @@ export default function Sidebar() {
       <div className="px-3 py-3" style={{ borderTop: "1px solid #1e2d42" }}>
         <Link
           href="/config"
+          onClick={onNavigate}
           className="flex items-center gap-3 p-2 rounded-lg transition-all group hover:bg-slate-800/60"
           title="Ver y configurar cuenta"
           style={{

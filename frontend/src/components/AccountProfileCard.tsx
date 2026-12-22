@@ -97,17 +97,17 @@ export default function AccountProfileCard({ account, onSave }: AccountProfileCa
         <Separator />
 
         {/* Autenticación SSO */}
-        <div className="px-6 py-4 bg-slate-50/70 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-xs">
+        <div className="px-6 py-4 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-xs shrink-0">
               G
             </div>
-            <div>
+            <div className="min-w-0">
               <Label className="text-xs font-medium text-slate-800">Autenticación Single Sign-On (Auth0)</Label>
-              <div className="text-xs text-slate-500 font-mono">auth0Id: {account.auth0Id || "Sin vincular"}</div>
+              <div className="text-xs text-slate-500 font-mono truncate">auth0Id: {account.auth0Id || "Sin vincular"}</div>
             </div>
           </div>
-          <Badge variant={account.auth0Id ? "success" : "secondary"} dot>
+          <Badge variant={account.auth0Id ? "success" : "secondary"} dot className="self-start sm:self-auto shrink-0">
             {account.auth0Id ? "Vinculado con Google" : "Sin vincular a SSO"}
           </Badge>
         </div>

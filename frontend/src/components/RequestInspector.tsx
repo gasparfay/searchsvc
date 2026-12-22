@@ -52,11 +52,11 @@ export default function RequestInspector({
             REQUEST INSPECTOR
           </CardTitle>
         </div>
-        <div className="flex items-center gap-2 text-xs">
-          <Label className="text-slate-400 text-xs font-normal">URL del Endpoint:</Label>
+        <div className="flex items-center gap-2 text-xs min-w-0 max-w-full flex-wrap">
+          <Label className="text-slate-400 text-xs font-normal shrink-0">URL del Endpoint:</Label>
           <Badge
             variant="outline"
-            className="font-mono text-emerald-400 bg-slate-900 border-slate-800 text-xs py-0.5 px-2"
+            className="font-mono text-emerald-400 bg-slate-900 border-slate-800 text-xs py-0.5 px-2 max-w-full break-all whitespace-normal"
           >
             {fullEndpointUrl}
           </Badge>
@@ -66,11 +66,11 @@ export default function RequestInspector({
       <CardContent className="p-6 space-y-4">
         {/* Selector de Ámbito de Búsqueda */}
         <div className="flex items-center justify-between gap-4 flex-wrap bg-slate-900/80 p-3.5 rounded-lg border border-slate-800">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap w-full sm:w-auto">
             <Label htmlFor="siteScopeSelect" className="text-slate-300 font-medium text-xs whitespace-nowrap">
               Ámbito de búsqueda:
             </Label>
-            <div className="w-80 sm:w-96">
+            <div className="w-full sm:w-80 md:w-96">
               <Select
                 id="siteScopeSelect"
                 value={selectedSiteId}

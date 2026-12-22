@@ -69,7 +69,7 @@ export default function SiteDocumentsPanel({
           value={querySearch}
           onChange={onQuerySearchChange}
           placeholder="Buscar por título, url o descripción..."
-          className="min-w-[280px]"
+          className="w-full sm:w-auto sm:min-w-[280px]"
         />
       </CardHeader>
 
